@@ -48,3 +48,31 @@ it('exports nested motion and static assemblies exceeding the raw script limit',
     await rm(root, { recursive: true, force: true });
   }
 }, 60_000);
+
+it('builds cone parts as frustums with [bottom, height, top] diameters', async () => {
+  const { buildPrimitiveGeometry } = await import('../src/geometry/primitive');
+  const g = buildPrimitiveGeometry({ id: 'c', type: 'primitive', primitive: 'cone', dimensions: [2, 1.5, 0.4] });
+  const p = g.getAttribute('position');
+  const radiusAt = (y: number) => Math.max(...Array.from({ length: p.count }, (_, i) => i)
+    .filter(i => Math.abs(p.getY(i) - y) < 1e-6).map(i => Math.hypot(p.getX(i), p.getZ(i))));
+  expect(radiusAt(-0.75)).toBeCloseTo(1, 6);
+  expect(radiusAt(0.75)).toBeCloseTo(0.2, 6);
+
+  const root = await mkdtemp(join(tmpdir(), 'custom-cone-'));
+  try {
+    const bin = { name: 'cone-bin', recipe: { kind: 'custom', name: 'Cone bin', joints: [], parts: [
+      { id: 'barrel', shape: 'cone', dimensions: [2, 1.5, 2], position: [0, 2.25, 0] },
+      { id: 'hopper', shape: 'cone', dimensions: [0.4, 1.2, 2], position: [0, 0.9, 0] },
+    ] }, exports: ['glb', 'moduleproj'] };
+    const report = await runModelRequest(JSON.stringify(bin), join(root, 'bin'));
+    expect(report.attempts.at(-1)?.metrics.errors).toBe(0);
+    const bytes = await readFile(join(root, 'bin', 'cone-bin.glb'));
+    const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    const extents = gltf.meshes.flatMap((m: any) => m.primitives.map((q: any) => gltf.accessors[q.attributes.POSITION]))
+      .map((a: any) => a.max[0] - a.min[0]).sort();
+    expect(extents[0]).toBeCloseTo(2, 2);
+    expect(modelRequest.safeParse({ ...bin, recipe: { ...bin.recipe, parts: [{ ...bin.recipe.parts[0], shape: 'frustum' }] } }).success).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);

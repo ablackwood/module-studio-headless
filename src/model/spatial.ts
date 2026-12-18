@@ -216,6 +216,12 @@ export function mirrorObjectCopy(project: Project, objectId: string, axis: Axis,
           source = { ...createEditablePrimitive(source), id };
         } else if (source.primitive === 'cylinder' && axis === 'z' && (source.segments ?? 12) % 2 !== 0) {
           source = editableCylinder(source);
+        } else if (source.primitive === 'cone' && axis === 'z' && (source.segments ?? 24) % 2 !== 0) {
+          source = { ...createEditablePrimitive(source), id };
+        } else if (source.primitive === 'cone' && axis === 'y') {
+          // Upside down: the bottom and top diameters trade places.
+          const [bottom, height, top] = source.dimensions;
+          source = { ...source, dimensions: [top, height, bottom] };
         } else if (source.primitive === 'profile' && axis !== 'z') {
           source.profile = source.profile!.map(point => point.map((value, i) => i === index ? -value : value) as [number, number]).reverse();
         }

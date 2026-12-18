@@ -233,7 +233,7 @@ function assertShape(doc: JsonRecord) {
   for (const value of Object.values(doc.geometrySourcesById as JsonRecord)) {
     const s = value as JsonRecord;
     if (s.type === 'primitive') {
-      if (!['box', 'roundedBox', 'cylinder', 'sphere', 'torus', 'plane', 'profile'].includes(s.primitive as string)) throw new Error('Unknown primitive.');
+      if (!['box', 'roundedBox', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'profile'].includes(s.primitive as string)) throw new Error('Unknown primitive.');
       tuple(s.dimensions, 3, 'Primitive dimensions');
       for (const key of ['radius', 'segments', 'cornerSegments']) if (s[key] !== undefined) number(s[key], key);
       if (s.profile !== undefined) {

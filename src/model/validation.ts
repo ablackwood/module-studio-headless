@@ -304,7 +304,7 @@ export function validateProject(input: unknown, forExport = false): ValidationIs
   for (const [id, value] of Object.entries(sources)) {
     if (!record(value)) continue;
     if (value.type === 'primitive') {
-      if (!member(value.primitive, ['box', 'roundedBox', 'cylinder', 'sphere', 'torus', 'plane', 'profile'])) issue('PRIMITIVE', `Source ${id} uses an unsupported primitive.`);
+      if (!member(value.primitive, ['box', 'roundedBox', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'profile'])) issue('PRIMITIVE', `Source ${id} uses an unsupported primitive.`);
       if (!tuple(value.dimensions, 3) || value.dimensions.some(x => x < 1e-6 || x > 1e6)) issue('DIMENSIONS', `Source ${id} dimensions must be finite positive meters from 0.000001 to 1,000,000.`);
       if (value.primitive === 'torus' && tuple(value.dimensions, 3) && value.dimensions[0] <= 2 * value.dimensions[2]) issue('DIMENSIONS', `Source ${id} torus outer diameter must exceed twice its tube diameter.`);
       if (value.radius !== undefined && (!finite(value.radius) || value.radius < 0)) issue('RADIUS', `Source ${id} radius must be finite and non-negative.`);

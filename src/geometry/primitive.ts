@@ -103,6 +103,10 @@ export function buildPrimitiveGeometry(source: PrimitiveSource): BufferGeometry 
       geometry.scale(1, 1, z / x);
       return geometry;
     }
+    case 'cone': {
+      // [bottom diameter, height, top diameter]: a frustum along +Y, or a cylinder when equal.
+      return new CylinderGeometry(z / 2, x / 2, y, segments(source.segments, 24, 3, 64), 1, false);
+    }
     case 'profile': return profileGeometry(source);
     default: throw new Error(`Unsupported primitive "${String(source.primitive)}".`);
   }

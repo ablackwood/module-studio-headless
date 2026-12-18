@@ -48,6 +48,7 @@ function addMesh(project: Project, parentId: string | null, name: string, primit
   const source: PrimitiveSource = { id: newId(), type: 'primitive', primitive, dimensions };
   if (primitive === 'roundedBox') { source.radius = Math.min(...dimensions) * 0.15; source.cornerSegments = 2; }
   if (primitive === 'cylinder') source.segments = 12;
+  if (primitive === 'cone') source.segments = 24;
   if (primitive === 'sphere') source.segments = 16;
   if (primitive === 'torus') source.segments = 24;
   if (primitive === 'profile') source.profile = [[0, 0], [1, 0], [1, 0.35], [0.35, 0.35], [0.35, 1], [0, 1]];
@@ -60,7 +61,7 @@ function addMesh(project: Project, parentId: string | null, name: string, primit
   return object;
 }
 export function addPreset(project: Project, preset: PresetName, parentId?: string): string {
-  if (!['enclosure', 'connector', 'coolantPort', 'tab', 'fins', 'fastener', 'box', 'roundedBox', 'cylinder', 'sphere', 'torus', 'plane', 'profile'].includes(preset)) throw new Error(`Unsupported preset: ${preset}.`);
+  if (!['enclosure', 'connector', 'coolantPort', 'tab', 'fins', 'fastener', 'box', 'roundedBox', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'profile'].includes(preset)) throw new Error(`Unsupported preset: ${preset}.`);
   if (parentId !== undefined) editableParent(project, parentId);
   const parent = parentId ?? null;
   const metal = preset === 'fastener' || preset === 'coolantPort';
@@ -99,7 +100,7 @@ export function addPreset(project: Project, preset: PresetName, parentId?: strin
   }
   const primitive = preset === 'tab' ? 'roundedBox' : preset === 'fastener' ? 'cylinder' : preset;
   const dimensions: PrimitiveSource['dimensions'] = preset === 'tab' ? [0.025, 0.016, 0.004] : preset === 'fastener' ? [0.008, 0.004, 0.008] :
-    preset === 'sphere' ? [.03, .03, .03] : preset === 'torus' ? [.04, .04, .01] : preset === 'plane' ? [0.05, 0.03, 0.001] : [0.04, 0.03, 0.025];
+    preset === 'sphere' ? [.03, .03, .03] : preset === 'torus' ? [.04, .04, .01] : preset === 'cone' ? [.04, .03, .02] : preset === 'plane' ? [0.05, 0.03, 0.001] : [0.04, 0.03, 0.025];
   const object = addMesh(project, parent, preset === 'tab' ? 'Mounting tab (solid)' : preset === 'fastener' ? 'Fastener marker' : preset, primitive, dimensions, materialId);
   if (preset === 'fastener') object.transform.rotation = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
   return object.id;

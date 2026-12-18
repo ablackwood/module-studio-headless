@@ -282,7 +282,7 @@ const commands = {
   }, ['kind']), idResult, (draft, args: { kind: 'module' | 'assembly'; parentId?: string }) =>
     addContainer(draft, args.kind, args.parentId)),
   addPreset: command('Add a procedural or hardware component.', object({
-    preset: { type: 'string', enum: ['enclosure', 'connector', 'coolantPort', 'tab', 'fins', 'fastener', 'box', 'roundedBox', 'cylinder', 'sphere', 'torus', 'plane', 'profile'] },
+    preset: { type: 'string', enum: ['enclosure', 'connector', 'coolantPort', 'tab', 'fins', 'fastener', 'box', 'roundedBox', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'profile'] },
     parentId: stringId,
   }, ['preset']), idResult, (draft, args: { preset: PresetName; parentId?: string }) =>
     addPreset(draft, args.preset, args.parentId)),

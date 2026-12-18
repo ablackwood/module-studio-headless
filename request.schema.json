@@ -148,9 +148,11 @@
                       "box",
                       "roundedBox",
                       "cylinder",
+                      "cone",
                       "sphere",
                       "torus"
-                    ]
+                    ],
+                    "description": "cone: dimensions [bottom diameter, height, top diameter] along local +Y, 24 sides"
                   },
                   "dimensions": {
                     "type": "array",

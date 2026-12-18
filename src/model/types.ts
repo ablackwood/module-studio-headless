@@ -108,7 +108,8 @@ export interface ConnectorHousing {
 export interface PrimitiveSource {
   id: string;
   type: 'primitive';
-  primitive: 'box' | 'roundedBox' | 'cylinder' | 'sphere' | 'torus' | 'plane' | 'profile';
+  /** cone: dimensions are [bottom diameter, height, top diameter]; equal diameters give a round cylinder. */
+  primitive: 'box' | 'roundedBox' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'plane' | 'profile';
   dimensions: Vec3;
   radius?: number;
   segments?: number;
@@ -215,7 +216,7 @@ export interface Project {
   }>;
 }
 export interface ValidationIssue { code: string; message: string; objectId?: string }
-export type PresetName = 'enclosure' | 'connector' | 'coolantPort' | 'tab' | 'fins' | 'fastener' | 'box' | 'roundedBox' | 'cylinder' | 'sphere' | 'torus' | 'plane' | 'profile';
+export type PresetName = 'enclosure' | 'connector' | 'coolantPort' | 'tab' | 'fins' | 'fastener' | 'box' | 'roundedBox' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'plane' | 'profile';
 export interface PointGridOptions {
   rows: number; columns: number; spacingX: number; spacingY: number;
   startNumber: number; ordering: 'row' | 'column'; positionZ: number;

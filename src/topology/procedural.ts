@@ -104,7 +104,7 @@ export function evaluatePrimitiveMesh(source: PrimitiveSource): EditableMeshSour
       uvs: corners.map(corner => corner.uv), normals: corners.map(corner => corner.normal),
     });
     const caps = new Map<number, Triangle[]>(), cells = new Map<number, Triangle[]>();
-    const capAxis = source.primitive === 'cylinder' ? 1 : source.primitive === 'profile' ? 2 : undefined;
+    const capAxis = source.primitive === 'cylinder' || source.primitive === 'cone' ? 1 : source.primitive === 'profile' ? 2 : undefined;
     for (const triangle of triangles) {
       const axis = capAxis;
       const cap = axis !== undefined && triangle.corners.every(corner => Math.abs(corner.normal[axis]) === 1);

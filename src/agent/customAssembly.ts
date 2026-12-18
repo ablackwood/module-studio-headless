@@ -23,7 +23,8 @@ export const customAssembly = z.strictObject({
   })).max(24),
   parts: z.array(z.strictObject({
     id, parent: id.optional(),
-    shape: z.enum(['box', 'roundedBox', 'cylinder', 'sphere', 'torus']),
+    shape: z.enum(['box', 'roundedBox', 'cylinder', 'cone', 'sphere', 'torus'])
+      .describe('cone: dimensions [bottom diameter, height, top diameter] along local +Y, 24 sides'),
     dimensions: z.tuple([size, size, size]),
     position, rotation: z.tuple([angle, angle, angle]).optional(),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),

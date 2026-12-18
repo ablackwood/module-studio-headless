@@ -78,7 +78,7 @@ export function assemblyScript(recipe: MechanicalRecipe, duration: number, paren
     add('renameObject', { id, name });
     add('setObjectTransform', { id, transform: { position, rotation, scale: [1, 1, 1] } });
   }
-  function part(preset: 'box' | 'cylinder' | 'torus' | 'roundedBox' | 'sphere', parentId: Ref, name: string, dimensions: Vec3,
+  function part(preset: 'box' | 'cylinder' | 'cone' | 'torus' | 'roundedBox' | 'sphere', parentId: Ref, name: string, dimensions: Vec3,
     position: Vec3, materialId: Ref, rotation?: Quat) {
     const id = add('addPreset', { preset, parentId });
     place(id, name, position, rotation);

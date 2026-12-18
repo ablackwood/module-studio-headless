@@ -75,7 +75,9 @@ Save the JSON as a template to reuse or vary the design.
   Times increase with at least 1 ms between keys after scaling by duration.
   Repeat a value to hold position. Set `ease: true` on a segment's starting key
   for eased motion. Return to zero for a seamless reciprocating cycle.
-- Add 1–96 parts using box, roundedBox, sphere, cylinder or torus. Specify XYZ
+- Add 1–96 parts using box, roundedBox, sphere, cylinder, cone or torus. A cone's
+  dimensions are [bottom diameter, height, top diameter] along +Y (24 sides); equal
+  diameters give a smoother cylinder than `cylinder` (12 sides). Specify XYZ
   dimensions and position in meters. Optional XYZ Euler rotation uses degrees.
   Optional color is #RRGGBB and metalness ranges from 0 to 1.
 - The 16 KiB request limit still applies. Use compact JSON for larger assemblies.
