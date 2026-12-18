@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+output/
+model-output/
+*.moduleproj
+*.glb
+*.stl
+*.mechanism.json
+*.log
+*.tgz
+.env*
+__pycache__/
