@@ -1,0 +1,15 @@
+[
+  {
+    "tool": "create_mechanical_assembly",
+    "args": {
+      "recipe": { "kind": "hydraulic-cylinder", "barrelLength": 0.6, "barrelDiameter": 0.12, "rodDiameter": 0.055, "stroke": 0.42 },
+      "expectedRevision": 0
+    }
+  },
+  { "tool": "validate_scene" },
+  { "tool": "render_preview", "args": { "view": "sheet", "outputPath": "output/cylinder/retracted.png" } },
+  { "tool": "render_preview", "args": { "transparent": true, "jointAnimation": { "name": "Articulation", "time": 2 }, "outputPath": "output/cylinder/extended.png" } },
+  { "tool": "save_project_file", "args": { "filePath": "output/cylinder/cylinder.moduleproj" } },
+  { "tool": "export_glb_file", "args": { "rootId": { "$from": "0.result.rootId" }, "outputPath": "output/cylinder/cylinder.glb" } },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/cylinder/cylinder.glb" } }
+]

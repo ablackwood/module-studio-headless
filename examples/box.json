@@ -1,0 +1,17 @@
+[
+  {
+    "tool": "apply_brep_feature",
+    "args": {
+      "name": "40 x 30 x 20 mm",
+      "feature": { "kind": "box", "dimensions": [0.04, 0.03, 0.02] },
+      "expectedRevision": 0
+    }
+  },
+  { "tool": "measure_body", "args": { "objectId": { "$from": "0.result.objectId" } } },
+  { "tool": "save_project_file", "args": { "filePath": "output/box.moduleproj" } },
+  { "tool": "open_project_file", "args": { "filePath": "output/box.moduleproj" } },
+  { "tool": "export_glb_file", "args": { "rootId": { "$from": "0.result.exportRootId" }, "outputPath": "output/box.glb" } },
+  { "tool": "export_stl_file", "args": { "rootId": { "$from": "0.result.exportRootId" }, "outputPath": "output/box.stl" } },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/box.glb" } },
+  { "tool": "render_preview", "args": { "view": "sheet", "outputPath": "output/box-sheet.png" } }
+]

@@ -1,0 +1,52 @@
+{
+  "name": "module-studio-headless",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "bin",
+    "scripts",
+    "src",
+    "examples",
+    "request.schema.json",
+    "skills/module-studio/SKILL.md",
+    "AGENTS.md",
+    "tsconfig.json"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "studio": "bin/studio.mjs",
+    "studio-mcp": "bin/mcp.mjs"
+  },
+  "scripts": {
+    "mcp": "node bin/mcp.mjs",
+    "studio": "node bin/studio.mjs",
+    "build": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.1",
+    "@salusoft89/planegcs": "1.3.0",
+    "fake-indexeddb": "6.2.4",
+    "fflate": "0.8.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "manifold-3d": "3.5.4",
+    "pngjs": "7.0.0",
+    "replicad": "1.1.0",
+    "replicad-opencascadejs": "1.1.0",
+    "three": "0.182.0",
+    "three-bvh-csg": "0.0.17",
+    "three-mesh-bvh": "0.9.7",
+    "tsx": "4.21.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/pngjs": "6.0.5",
+    "@types/three": "0.182.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

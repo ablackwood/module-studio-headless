@@ -1,0 +1,47 @@
+name: Headless engine
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: node bin/studio.mjs run examples/bushing.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bushing-${{ matrix.os }}-node-${{ matrix.node }}
+          path: output/bushing-sheet.png
+          if-no-files-found: error
+      - name: Exercise packaged CLI in an isolated workspace
+        shell: pwsh
+        run: |
+          $package = npm pack --silent
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $archive = (Resolve-Path $package).Path
+          $workspace = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'studio-installed')
+          Set-Location $workspace.FullName
+          npm install --omit=dev --no-save $archive
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node node_modules/module-studio-headless/bin/studio.mjs run node_modules/module-studio-headless/examples/hinged-case.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node node_modules/module-studio-headless/bin/studio.mjs run node_modules/module-studio-headless/examples/hydraulic-lift.json
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        with:
+          name: module-studio-headless
+          path: module-studio-headless-*.tgz
+          if-no-files-found: error

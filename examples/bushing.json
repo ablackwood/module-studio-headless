@@ -1,0 +1,23 @@
+[
+  {
+    "tool": "apply_brep_feature",
+    "args": {
+      "expectedRevision": 0,
+      "name": "Flanged bushing - 16 mm bore",
+      "feature": {
+        "kind": "revolve",
+        "angle": 360,
+        "profile": [
+          [0.008, 0], [0.014, 0], [0.015, 0.001], [0.015, 0.027],
+          [0.016, 0.028], [0.023, 0.028], [0.024, 0.029],
+          [0.024, 0.033], [0.023, 0.034], [0.009, 0.034], [0.008, 0.033]
+        ]
+      }
+    }
+  },
+  { "tool": "measure_body", "args": { "objectId": { "$from": "0.result.objectId" } } },
+  { "tool": "render_preview", "args": { "view": "sheet", "size": 1024, "outputPath": "output/bushing-sheet.png" } },
+  { "tool": "save_project_file", "args": { "filePath": "output/bushing.moduleproj" } },
+  { "tool": "export_glb_file", "args": { "rootId": { "$from": "0.result.exportRootId" }, "outputPath": "output/bushing.glb" } },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/bushing.glb" } }
+]

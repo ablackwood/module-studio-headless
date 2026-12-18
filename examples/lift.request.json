@@ -1,0 +1,7 @@
+{
+  "name": "hydraulic-lift",
+  "recipe": { "kind": "hydraulic-lift", "armLength": 1, "liftDegrees": 60 },
+  "animation": { "duration": 4 },
+  "quality": { "maxTriangles": 5000, "maxBytes": 500000 },
+  "exports": ["glb", "moduleproj", "mechanism", "png", "stl"]
+}

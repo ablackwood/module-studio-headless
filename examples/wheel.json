@@ -1,0 +1,15 @@
+[
+  {
+    "tool": "create_mechanical_assembly",
+    "args": {
+      "recipe": { "kind": "wheel", "diameter": 0.72, "width": 0.21, "rimDiameter": 0.46, "rotationDegrees": 180 },
+      "expectedRevision": 0
+    }
+  },
+  { "tool": "validate_scene" },
+  { "tool": "render_preview", "args": { "view": "sheet", "outputPath": "output/wheel/rest.png" } },
+  { "tool": "render_preview", "args": { "view": "front", "transparent": true, "jointAnimation": { "name": "Articulation", "time": 2 }, "outputPath": "output/wheel/rotated.png" } },
+  { "tool": "save_project_file", "args": { "filePath": "output/wheel/wheel.moduleproj" } },
+  { "tool": "export_glb_file", "args": { "rootId": { "$from": "0.result.rootId" }, "outputPath": "output/wheel/wheel.glb" } },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/wheel/wheel.glb" } }
+]

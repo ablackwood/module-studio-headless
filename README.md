@@ -1,0 +1,297 @@
+# Module Studio Headless
+
+Standalone Node.js modeling engine extracted from the local Module Studio B-rep editor.
+No editor checkout, web server, browser, or AI provider is required. The CLI starts
+the same stdio MCP server that agents use.
+
+See [AGENTS.md](AGENTS.md) for the modeling workflow, revision rules, and
+how to pass object IDs between operations.
+
+## Run a cloud job without installing the engine
+
+After private publication, enable Actions and put `.github/workflows/model.yml`
+on the default branch. Allow GitHub-hosted Ubuntu runners, the referenced
+official actions and npm dependency downloads. The caller needs repository
+access and workflow dispatch rights (Actions write for a repository-scoped
+GitHub App, plus Actions read for results). Repository read alone cannot
+dispatch. No agent credentials belong in the request. Runs and artifacts
+are visible to repository readers, not private to the submitting agent.
+
+Use **Actions > Generate model > Run workflow** and paste
+`examples/lift.request.json` into `job`, or use an authenticated CLI with
+only the request file, not a checkout:
+
+```powershell
+$repo = 'OWNER/module-studio-headless'
+gh workflow run model.yml -R $repo --ref main -F 'job=@request.json'
+```
+
+Use the run ID from the dispatch result or the specific run's Actions URL.
+Do not assume the newest job belongs to you. Substitute that ID below:
+
+```powershell
+gh run watch RUN_ID -R $repo --exit-status
+if ($LASTEXITCODE -eq 0) { gh run download RUN_ID -R $repo -D .\delivery-RUN_ID }
+```
+
+For API clients, POST to `repos/{owner}/{repo}/actions/workflows/model.yml/dispatches`
+with `ref: "main"` and `inputs.job` set to the **stringified** JSON request.
+Wait for success before fetching that run's artifact. Each successful run
+uploads one `model-RUN_ID-ATTEMPT` artifact for seven days. Download it
+before expiry. No permanent server or agent-side Node installation is needed.
+
+The cloud interface accepts a single request up to 16 KiB, not a CLI step
+array. See `request.schema.json` for `hydraulic-lift`, `hydraulic-cylinder`,
+`hinged-case`, `linear-slide` and `wheel`, or define a new `custom` assembly below. Use meters, degrees and seconds.
+`png` produces rest and full-travel sheets. `mechanism` requires a lift and
+`glb`. `moduleproj`, `stl` and previews use the authored model. Quality gates
+measure the GLB; without `glb` they check a native in-memory export only.
+`validation.json` lists the files, attempts and lift envelope when applicable.
+Failed jobs do not upload artifacts. Use local CLI/MCP for custom operations.
+
+To rehearse locally after `npm ci`, choose a **new** output directory:
+
+```powershell
+node --import tsx .\scripts\model-job.ts .\examples\lift.request.json .\delivery
+```
+
+Regenerate the checked-in schema after request changes with
+`node --import tsx .\scripts\model-job.ts --schema`.
+
+## Author a new mechanical recipe
+
+Copy `examples/custom.request.json` and change its parts and joints. Submit the
+same JSON to Generate model, or pass just its recipe and duration to
+`create_mechanical_assembly`. No engine registration or executable code is needed.
+Save the JSON as a template to reuse or vary the design.
+
+- Give the assembly a name. IDs start with a letter and use letters, digits,
+  underscores or hyphens. Use unique IDs across joints and parts.
+- List up to 24 joints in parent-first order. A missing parent means the root.
+  A parent must be a joint. Pivots and part centers are local to the parent.
+  Every joint must ultimately move a part. Use an empty joints array for static models.
+- Set a unit axis and choose `rotate` (degrees) or `translate` (meters).
+  Supply 2–32 keys. Start at time fraction 0 with value 0 and end at fraction 1.
+  Times increase with at least 1 ms between keys after scaling by duration.
+  Repeat a value to hold position. Set `ease: true` on a segment's starting key
+  for eased motion. Return to zero for a seamless reciprocating cycle.
+- Add 1–96 parts using box, roundedBox, sphere, cylinder or torus. Specify XYZ
+  dimensions and position in meters. Optional XYZ Euler rotation uses degrees.
+  Optional color is #RRGGBB and metalness ranges from 0 to 1.
+- The 16 KiB request limit still applies. Use compact JSON for larger assemblies.
+  Custom GLBs contain keyframed motion. PNGs show rest and half duration, so
+  choose a distinctive midpoint. Static models have identical previews.
+  Custom jobs do not solve constraints, check collisions or produce rig sidecars.
+  Runtime callers receive a jointIds map keyed by the recipe's joint IDs.
+
+## Start locally
+
+Use Node.js 22.12+ (developed on Node 24). From this directory:
+
+```powershell
+npm ci
+node .\bin\studio.mjs tools
+node .\bin\studio.mjs schema apply_brep_feature
+node .\bin\studio.mjs run .\examples\box.json
+node .\bin\studio.mjs inspect .\output\box.moduleproj
+node .\bin\studio.mjs render .\output\box.moduleproj .\output\box.png iso
+node .\bin\studio.mjs validate .\output\box.glb
+node .\bin\studio.mjs run .\examples\bushing.json
+```
+
+The example builds and measures a 40 x 30 x 20 mm native CAD box, saves and
+reopens the editable project, exports GLB and STL, and validates the GLB.
+It replaces files named `box` in the working directory's `output` folder.
+Model distances are meters; STL export uses millimeters.
+
+`run` takes a nonempty JSON array of `{ "tool": "...", "args": {...} }` steps
+from a file or `-` (stdin). Paths resolve from the caller's working directory.
+`{ "$from": "0.result.exportRootId" }` reads a previous response by zero-based
+step and field path. Use the latest `revision` for edits, starting at 0.
+CLI stdout is one JSON object. A failed step stops execution with a nonzero
+exit code; files written by earlier steps remain. Each run starts fresh.
+
+## Install without a source checkout
+
+Run `npm pack` in the source checkout to create a versioned `.tgz`, or use
+the package artifact from a successful GitHub Actions run after extracting
+its ZIP. From a separate agent workspace with the tarball:
+
+```powershell
+npm install --omit=dev --no-save .\module-studio-headless-0.6.0.tgz
+.\node_modules\.bin\studio.cmd tools
+.\node_modules\.bin\studio.cmd run .\node_modules\module-studio-headless\examples\hinged-case.json
+```
+
+The package includes the engine, examples, and agent guide. It still needs
+Node and npm access to its dependencies during installation. For MCP use
+`node` with the absolute path to `node_modules\module-studio-headless\bin\mcp.mjs`
+in the client configuration below. No global installation is required.
+
+## Portable agent skill
+
+For a client that supports Agent Skills, copy the `skills\module-studio`
+folder into its skills directory. The folder contains a self-contained
+`SKILL.md` with an executable CLI example. The skill does not install the
+engine: connect MCP or make the installed `studio` command available to the
+agent. Other clients can read `AGENTS.md` directly.
+
+## Native bracket
+
+`create_cad_bracket` extrudes a flat L-shaped XY profile with two circular
+through-holes along Z. Pass `expectedRevision` and a `dimensions` object
+containing `width`, `height`, `armWidth`, `thickness`, and `holeDiameter`
+in meters. Both outside dimensions must be at least twice the arm width;
+the bore diameter must be smaller than the arm width. The bores are centered
+half an arm width from each free end. See `examples\bracket.json`.
+
+## Animated mechanical assemblies
+
+`create_mechanical_assembly` adds an editable mesh module in one revision.
+Supply `expectedRevision`, optional `parentId`, optional cycle `duration`
+in seconds (default 4), and one of these `recipe` objects:
+
+```json
+{ "kind": "hinged-case", "width": 0.32, "depth": 0.2, "height": 0.1, "openDegrees": 105 }
+```
+
+```json
+{ "kind": "linear-slide", "length": 0.5, "width": 0.12, "travel": 0.28 }
+```
+
+```json
+{ "kind": "hydraulic-cylinder", "barrelLength": 0.6, "barrelDiameter": 0.12, "rodDiameter": 0.055, "stroke": 0.42 }
+```
+
+```json
+{ "kind": "wheel", "diameter": 0.72, "width": 0.21, "rimDiameter": 0.46, "rotationDegrees": 180 }
+```
+
+The cylinder extends along +Y; stroke is limited to 85% of barrel length.
+The wheel rotates around +Z. Its width is the tire width, excluding the hub.
+Rod and rim diameters must be smaller than their respective outer diameters.
+
+Dimensions are meters. The case height excludes its lid and grip. Slide travel
+is limited to 60% of bed length. These are visual models, not manufacturing
+drawings or collision simulations. The returned `rootId` selects the module;
+`jointId` identifies the editable joint. In a fresh project the
+exported `Articulation` clip reaches full travel halfway through and returns
+to rest. Use `render_preview` with `"jointAnimation":{"name":"Articulation","time":2}`
+to inspect the midpoint of a four-second cycle without editing the project.
+
+Run `examples\hinged-case.json`, `examples\linear-slide.json`,
+`examples\hydraulic-cylinder.json` or `examples\wheel.json` with `studio run`
+for two previews, an editable project and an animated GLB per model.
+
+## Linked hydraulic lift
+
+Run `node .\bin\studio.mjs run .\examples\hydraulic-lift.json` to create,
+reopen and export a lift. The `create_mechanical_assembly` recipe is
+`{"kind":"hydraulic-lift","armLength":1,"liftDegrees":60}` (meters, 1-65 degrees).
+The `lift` control drives the arm; the solver swivels the barrel and extends
+the rod to keep the pin centers aligned. Do not edit those joints separately.
+
+For `render_preview`, choose one input without editing the saved pose:
+
+- `mechanismPose: {"id":"<mechanismId>","controls":{"lift":0.5}}` solves
+  half travel. Lowered and Raised correspond to 0 and 1.
+- `jointAnimation: {"name":"Lift cycle","time":2}` samples the baked
+  action at full lift in a four-second cycle. Use the returned `actionName`
+  and half the duration for other cycles.
+
+The GLB plays in standard viewers. For interactive control, export with
+`runtimeRig:true` and keep the matching `.mechanism.json` alongside the GLB.
+Decode with `decodeMechanismSidecar`, verify the original GLB bytes with
+`verifyMechanismAsset`, then use `compileMechanism(definition, sidecar.rig)`
+and `solveMechanism` with `{lift: value}` instead of playing the clip.
+The example samples 101 poses for pin closure, stroke and overlap. This is
+a kinematic check, not collision detection or a load rating.
+
+## Automated model quality
+
+Run `node .\bin\studio.mjs run .\examples\quality.json` to check a 48 mm
+spacer and refine its GLB until the exported bounds are within 0.015 mm.
+
+`assess_model_quality` takes a `rootId` and `targets`. It exports in memory,
+reloads the GLB and runs Khronos validation. Read `result.passed` even when
+the call succeeds. Each attempt lists metrics, failed limits, suggestions,
+diagnostics and the export options used. Use `{}` for a baseline or set:
+
+```json
+{
+  "dimensions": { "meters": [0.048, 0.048, 0.034], "tolerance": 0.000015 },
+  "maxCadDetail": { "tolerance": 0.00001, "angularTolerance": 0.08 },
+  "maxTriangles": 4000, "maxBytes": 400000, "maxDrawCalls": 2, "maxWarnings": 0
+}
+```
+
+`refine_model_quality` also takes `outputPath`. It tries native export first,
+then relevant rigid batching and CAD resampling options. Only the first
+passing GLB is written. An unmet gate stops the job without replacing an
+existing file. Neither tool changes the project. GLB errors always fail;
+warnings count both exporter and Khronos warnings. Batching can prevent
+individual mesh picking. Set `maxCadDetail` to limit CAD coarsening under
+budget pressure (meters and radians); these are mesher settings, not a
+surface accuracy guarantee. Dimensions are rest-pose bounding extents,
+not bore measurements, collision checks or an aesthetic score.
+
+For an interactive rig, use the passing attempt's `options` with
+`export_glb_file` and `runtimeRig:true` to produce a fresh matched pair.
+
+## Visual inspection
+
+`render PROJECT.moduleproj OUTPUT.png [VIEW] [ROOT_ID] [--transparent] [--flat] [--no-shadows]` uses CPU rasterization,
+not WebGL. Choose `iso` (default), `front` (+Z), `right` (+X), `top` (+Y),
+or `sheet` (iso/front above right/top). Each view fits independently.
+Specify a module or assembly ID when multiple roots are exportable. Set
+`transparent:true` in `render_preview` or append `--transparent` to the CLI
+command to remove the background while preserving antialiased edges.
+
+The default `shading:"smooth"` interpolates vertex normals, preserves hard edges
+and uses material roughness and metalness for highlights. Flat materials,
+skinned or actively morphed meshes and geometry without normals use face
+normals. Soft shadows fall on other surfaces; opaque isometric views also
+show a soft floor shadow. Transparent images never include the floor.
+Set `shadows:false` (`--no-shadows`) to inspect surfaces without shadowing.
+Choose `shading:"flat"` (`--flat`) for the original faceted, shadow-free
+lighting. MCP can override either shading mode with `shadows:true` or `false`.
+These settings affect PNGs only, not project geometry or exported materials.
+
+The `render_preview` MCP tool returns JSON metadata followed by an inline PNG.
+An optional `outputPath` saves it to disk (required for CLI jobs). `size` is
+the even image width and height in pixels, 128-1024, default 768. The preview
+uses the exportable rest pose unless a clip or mechanism pose is requested, current
+tessellation, and opaque base colors. It does not simulate
+textures, translucent materials or character clips.
+Use `measure_body` for dimensions. `examples/bushing.json` demonstrates a
+revolved profile with a 16 mm through-hole and a four-view inspection sheet.
+
+## Connect an MCP client
+
+Replace the example path with your absolute checkout path. Start Node directly;
+package-manager banners would interfere with JSON-RPC on stdout.
+
+```json
+{
+  "mcpServers": {
+    "module-studio": {
+      "command": "node",
+      "args": ["C:\\path\\to\\module-studio-headless\\bin\\mcp.mjs"]
+    }
+  }
+}
+```
+
+Use `studio_session_status`, `scene_summary`, and `list_commands` for discovery.
+Each server process owns one in-memory session. Save explicitly with
+`save_project_file` before disconnecting. MCP file tools require absolute
+paths. Use `export_glb_file` with `runtimeRig: true` for a mechanism sidecar.
+
+**Local trusted use only.** Tools have the filesystem permissions of the Node
+process and can overwrite output files. Use an isolated working environment
+for untrusted jobs. This is not a hosted multi-user service.
+External CAD reference analysis optionally requires Python with
+`scripts\cad\requirements.txt`; native modeling uses bundled WASM dependencies.
+Browser downloads and interactive image editing are not exposed as MCP tools.
+
+Run `npm run build` for type checking and `npm test` for kernel and CLI tests.

@@ -1,0 +1,16 @@
+[
+  {
+    "tool": "create_mechanical_assembly",
+    "args": {
+      "recipe": { "kind": "hinged-case", "width": 0.32, "depth": 0.2, "height": 0.1, "openDegrees": 105 },
+      "duration": 4,
+      "expectedRevision": 0
+    }
+  },
+  { "tool": "validate_scene" },
+  { "tool": "render_preview", "args": { "view": "sheet", "outputPath": "output/hinged-case/closed.png" } },
+  { "tool": "render_preview", "args": { "view": "sheet", "jointAnimation": { "name": "Articulation", "time": 2 }, "outputPath": "output/hinged-case/open.png" } },
+  { "tool": "save_project_file", "args": { "filePath": "output/hinged-case/case.moduleproj" } },
+  { "tool": "export_glb_file", "args": { "rootId": { "$from": "0.result.rootId" }, "outputPath": "output/hinged-case/case.glb" } },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/hinged-case/case.glb" } }
+]

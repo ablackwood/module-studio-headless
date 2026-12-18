@@ -1,0 +1,30 @@
+[
+  {
+    "tool": "apply_brep_feature",
+    "args": {
+      "expectedRevision": 0, "name": "Hollow spacer",
+      "feature": { "kind": "revolve", "angle": 360,
+        "profile": [[0.008, 0], [0.024, 0], [0.024, 0.034], [0.008, 0.034]] }
+    }
+  },
+  {
+    "tool": "assess_model_quality",
+    "args": {
+      "rootId": { "$from": "0.result.exportRootId" },
+      "targets": {
+        "dimensions": { "meters": [0.048, 0.048, 0.034], "tolerance": 0.000015 },
+        "maxCadDetail": { "tolerance": 0.00001, "angularTolerance": 0.08 },
+        "maxTriangles": 4000, "maxBytes": 400000, "maxWarnings": 0
+      }
+    }
+  },
+  {
+    "tool": "refine_model_quality",
+    "args": {
+      "rootId": { "$from": "0.result.exportRootId" },
+      "targets": { "$from": "1.result.targets" },
+      "outputPath": "output/quality/spacer.glb"
+    }
+  },
+  { "tool": "validate_glb_file", "args": { "filePath": { "$from": "2.result.outputPath" } } }
+]

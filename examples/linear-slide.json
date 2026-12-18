@@ -1,0 +1,15 @@
+[
+  {
+    "tool": "create_mechanical_assembly",
+    "args": {
+      "recipe": { "kind": "linear-slide", "length": 0.5, "width": 0.12, "travel": 0.28 },
+      "expectedRevision": 0
+    }
+  },
+  { "tool": "validate_scene" },
+  { "tool": "render_preview", "args": { "view": "sheet", "outputPath": "output/linear-slide/start.png" } },
+  { "tool": "render_preview", "args": { "view": "sheet", "jointAnimation": { "name": "Articulation", "time": 2 }, "outputPath": "output/linear-slide/end.png" } },
+  { "tool": "save_project_file", "args": { "filePath": "output/linear-slide/slide.moduleproj" } },
+  { "tool": "export_glb_file", "args": { "rootId": { "$from": "0.result.rootId" }, "outputPath": "output/linear-slide/slide.glb" } },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/linear-slide/slide.glb" } }
+]

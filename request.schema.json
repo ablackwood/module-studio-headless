@@ -1,0 +1,571 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+    },
+    "recipe": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "custom"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "joints": {
+              "maxItems": 24,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+                  },
+                  "parent": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+                  },
+                  "pivot": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "axis": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "motion": {
+                    "type": "string",
+                    "enum": [
+                      "rotate",
+                      "translate"
+                    ]
+                  },
+                  "keys": {
+                    "minItems": 2,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "value": {
+                          "type": "number",
+                          "minimum": -360,
+                          "maximum": 360,
+                          "description": "Degrees for rotation, meters for translation"
+                        },
+                        "ease": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "pivot",
+                  "axis",
+                  "motion",
+                  "keys"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "parts": {
+              "minItems": 1,
+              "maxItems": 96,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+                  },
+                  "parent": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+                  },
+                  "shape": {
+                    "type": "string",
+                    "enum": [
+                      "box",
+                      "roundedBox",
+                      "cylinder",
+                      "sphere",
+                      "torus"
+                    ]
+                  },
+                  "dimensions": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": 0.001,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0.001,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0.001,
+                        "maximum": 100
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "position": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "rotation": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": -360,
+                        "maximum": 360
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -360,
+                        "maximum": 360
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -360,
+                        "maximum": 360
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  "metalness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "shape",
+                  "dimensions",
+                  "position"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "joints",
+            "parts"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "hydraulic-lift"
+            },
+            "armLength": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "liftDegrees": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 65
+            },
+            "actionName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "required": [
+            "kind",
+            "armLength",
+            "liftDegrees"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "hydraulic-cylinder"
+            },
+            "barrelLength": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "barrelDiameter": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "rodDiameter": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "stroke": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            }
+          },
+          "required": [
+            "kind",
+            "barrelLength",
+            "barrelDiameter",
+            "rodDiameter",
+            "stroke"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "wheel"
+            },
+            "diameter": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "rimDiameter": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "rotationDegrees": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 360
+            }
+          },
+          "required": [
+            "kind",
+            "diameter",
+            "width",
+            "rimDiameter",
+            "rotationDegrees"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "hinged-case"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "depth": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "openDegrees": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 120
+            }
+          },
+          "required": [
+            "kind",
+            "width",
+            "depth",
+            "height",
+            "openDegrees"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "linear-slide"
+            },
+            "length": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Meters"
+            },
+            "travel": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Meters, at most 60% of rail length"
+            }
+          },
+          "required": [
+            "kind",
+            "length",
+            "width",
+            "travel"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "animation": {
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 120
+        }
+      },
+      "required": [
+        "duration"
+      ],
+      "additionalProperties": false
+    },
+    "quality": {
+      "type": "object",
+      "properties": {
+        "maxTriangles": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxBytes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxDrawCalls": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxWarnings": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "dimensions": {
+          "type": "object",
+          "properties": {
+            "meters": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "number",
+                  "minimum": 0
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "tolerance": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "meters",
+            "tolerance"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "exports": {
+      "minItems": 1,
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "glb",
+          "moduleproj",
+          "mechanism",
+          "png",
+          "stl"
+        ]
+      }
+    }
+  },
+  "required": [
+    "name",
+    "recipe",
+    "exports"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "properties": {
+        "exports": {
+          "uniqueItems": true
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "exports": {
+            "contains": {
+              "const": "mechanism"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recipe": {
+            "properties": {
+              "kind": {
+                "const": "hydraulic-lift"
+              }
+            }
+          },
+          "exports": {
+            "contains": {
+              "const": "glb"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+name: Generate model
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'JSON model request (see examples/lift.request.json)'
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+      - name: Generate and validate requested files
+        env:
+          MODEL_REQUEST: ${{ inputs.job }}
+        run: node --import tsx scripts/model-job.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-${{ github.run_id }}-${{ github.run_attempt }}
+          path: model-output/
+          if-no-files-found: error
+          retention-days: 7

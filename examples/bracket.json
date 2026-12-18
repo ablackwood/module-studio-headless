@@ -1,0 +1,16 @@
+[
+  {
+    "tool": "create_cad_bracket",
+    "args": {
+      "dimensions": { "width": 0.12, "height": 0.08, "armWidth": 0.03, "thickness": 0.006, "holeDiameter": 0.01 },
+      "expectedRevision": 0
+    }
+  },
+  { "tool": "validate_scene" },
+  { "tool": "measure_body", "args": { "objectId": { "$from": "0.result.objectId" } } },
+  { "tool": "render_preview", "args": { "view": "sheet", "transparent": true, "outputPath": "output/bracket/sheet.png" } },
+  { "tool": "save_project_file", "args": { "filePath": "output/bracket/bracket.moduleproj" } },
+  { "tool": "export_stl_file", "args": { "rootId": { "$from": "0.result.exportRootId" }, "outputPath": "output/bracket/bracket.stl" } },
+  { "tool": "export_glb_file", "args": { "rootId": { "$from": "0.result.exportRootId" }, "outputPath": "output/bracket/bracket.glb" } },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/bracket/bracket.glb" } }
+]
