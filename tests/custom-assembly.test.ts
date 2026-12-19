@@ -76,3 +76,31 @@ it('builds cone parts as frustums with [bottom, height, top] diameters', async (
     await rm(root, { recursive: true, force: true });
   }
 }, 60_000);
+
+it('builds wedge parts as right-triangular prisms, upright at -X, sloping down to +X', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'custom-wedge-'));
+  try {
+    const gable = { name: 'wedge-gable', recipe: { kind: 'custom', name: 'Wedge gable', joints: [], parts: [
+      { id: 'infill', shape: 'wedge', dimensions: [4, 2, 0.2], position: [2, 1, 0] },
+    ] }, exports: ['glb', 'moduleproj'] };
+    expect(modelRequest.safeParse(gable).success).toBe(true);
+    const report = await runModelRequest(JSON.stringify(gable), join(root, 'gable'));
+    expect(report.attempts.at(-1)?.metrics.errors).toBe(0);
+    const bytes = await readFile(join(root, 'gable', 'wedge-gable.glb'));
+    const json = bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)), gltf = JSON.parse(json);
+    const position = gltf.meshes.flatMap((m: any) => m.primitives.map((q: any) => gltf.accessors[q.attributes.POSITION]))[0];
+    // centred extents 4 x 2 x 0.2
+    expect(position.max[0] - position.min[0]).toBeCloseTo(4, 3);
+    expect(position.max[1] - position.min[1]).toBeCloseTo(2, 3);
+    expect(position.max[2] - position.min[2]).toBeCloseTo(0.2, 3);
+    // The profile it is built from: every vertex on or under the slope from (-2, 1) to (2, -1), the upright side at -2.
+    const { buildPrimitiveGeometry } = await import('../src/geometry/primitive');
+    const g = buildPrimitiveGeometry({ id: 'w', type: 'primitive', primitive: 'profile', profile: [[0, 0], [1, 0], [0, 1]], dimensions: [4, 2, 0.2] });
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) expect(p.getY(i)).toBeLessThanOrEqual(-p.getX(i) / 2 + 1e-6);
+    expect(Array.from({ length: p.count }, (_, i) => p.getX(i)).filter(x => Math.abs(x + 2) < 1e-6).length).toBeGreaterThan(0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);
+

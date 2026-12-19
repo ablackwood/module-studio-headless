@@ -150,9 +150,10 @@
                       "cylinder",
                       "cone",
                       "sphere",
-                      "torus"
+                      "torus",
+                      "wedge"
                     ],
-                    "description": "cone: dimensions [bottom diameter, height, top diameter] along local +Y, 24 sides"
+                    "description": "cone: dimensions [bottom diameter, height, top diameter] along local +Y, 24 sides; wedge: a right-triangular prism [width X, height Y, depth Z], centred, its right angle at -X -Y (upright side at -X, sloped face toward +X +Y)"
                   },
                   "dimensions": {
                     "type": "array",

@@ -78,11 +78,13 @@ export function assemblyScript(recipe: MechanicalRecipe, duration: number, paren
     add('renameObject', { id, name });
     add('setObjectTransform', { id, transform: { position, rotation, scale: [1, 1, 1] } });
   }
-  function part(preset: 'box' | 'cylinder' | 'cone' | 'torus' | 'roundedBox' | 'sphere', parentId: Ref, name: string, dimensions: Vec3,
+  function part(shape: 'box' | 'cylinder' | 'cone' | 'torus' | 'roundedBox' | 'sphere' | 'wedge', parentId: Ref, name: string, dimensions: Vec3,
     position: Vec3, materialId: Ref, rotation?: Quat) {
-    const id = add('addPreset', { preset, parentId });
+    // A wedge is a profile primitive: a right triangle extruded along Z (the profile code centres and scales it).
+    const id = add('addPreset', { preset: shape === 'wedge' ? 'profile' : shape, parentId });
     place(id, name, position, rotation);
-    add('setPrimitiveDimensions', { id, dimensions });
+    if (shape === 'wedge') add('setMeshProfile', { objectId: id, points: [[0, 0], [1, 0], [0, 1]], dimensions });
+    else add('setPrimitiveDimensions', { id, dimensions });
     add('setObjectMaterial', { id, materialId });
   }
   function box(parentId: Ref, name: string, dimensions: Vec3, position: Vec3, materialId: Ref) {
