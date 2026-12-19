@@ -15,6 +15,9 @@ const key = z.strictObject({
 export const customAssembly = z.strictObject({
   kind: z.literal('custom'),
   name: z.string().trim().min(1).max(80),
+  /** Static, named nodes (no motion) that joints and parts can hang under: a kit's parts, each under its own node. */
+  groups: z.array(z.strictObject({ id, parent: id.optional(), position })).max(64)
+    .describe('Empty static nodes at a position (relative to their parent group); joints and parts may name one as parent').optional(),
   joints: z.array(z.strictObject({
     id, parent: id.optional(), pivot: position,
     axis: z.tuple([unit, unit, unit]),
@@ -31,18 +34,19 @@ export const customAssembly = z.strictObject({
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     metalness: z.number().min(0).max(1).optional(),
   })).min(1).max(96),
-}).superRefine(({ joints, parts }, ctx) => {
+}).superRefine(({ groups = [], joints, parts }, ctx) => {
   const ids = new Set<string>();
   const parents = new Set<string>();
   const used = new Set<string>();
   function issue(message: string) { ctx.addIssue({ code: 'custom', message }); }
-  for (const node of [...joints, ...parts]) {
+  for (const node of [...groups, ...joints, ...parts]) {
     if (ids.has(node.id)) issue('Duplicate ID: ' + node.id);
     ids.add(node.id);
     if (node.parent) {
-      if (!parents.has(node.parent)) issue('Expected a preceding joint: ' + node.parent);
+      if (!parents.has(node.parent)) issue('Expected a preceding joint or group: ' + node.parent);
       used.add(node.parent);
     }
+    if (!('keys' in node) && !('dimensions' in node)) { parents.add(node.id); continue; }
     if (!('keys' in node)) continue;
     parents.add(node.id);
     const { keys, axis, motion } = node;
@@ -57,4 +61,5 @@ export const customAssembly = z.strictObject({
     }
   }
   for (const j of joints) if (!used.has(j.id)) issue('Unused joint: ' + j.id);
+  for (const g of groups) if (!used.has(g.id)) issue('Empty group: ' + g.id);
 });

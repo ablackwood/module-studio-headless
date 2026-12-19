@@ -43,8 +43,15 @@ export function assemblyScript(recipe: MechanicalRecipe, duration: number, paren
     add('renameObject', { id: root, name: recipe.name });
     const joints = new Map<string, Ref>();
     const materials = new Map<string, Ref>();
-    const parent = (id?: string) => id ? joints.get(id)! : root;
+    const groups = new Map<string, Ref>();
+    const parent = (id?: string) => id ? joints.get(id) ?? groups.get(id)! : root;
     const radians = Math.PI / 180;
+    // Static groups first (a group's parent is an earlier group); joints and parts may hang under them.
+    for (const g of recipe.groups ?? []) {
+      const group = add('addContainer', { kind: 'module', parentId: parent(g.parent) });
+      place(group, g.id, g.position);
+      groups.set(g.id, group);
+    }
     for (const j of recipe.joints) {
       const factor = j.motion === 'rotate' ? radians : 1;
       const keyframes = j.keys.map(k => ({

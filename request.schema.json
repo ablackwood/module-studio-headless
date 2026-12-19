@@ -20,6 +20,52 @@
               "minLength": 1,
               "maxLength": 80
             },
+            "groups": {
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+                  },
+                  "parent": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+                  },
+                  "position": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -100,
+                        "maximum": 100
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "id",
+                  "position"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Empty static nodes at a position (relative to their parent group); joints and parts may name one as parent"
+            },
             "joints": {
               "maxItems": 24,
               "type": "array",

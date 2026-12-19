@@ -79,7 +79,10 @@ Save the JSON as a template to reuse or vary the design.
   dimensions are [bottom diameter, height, top diameter] along +Y (24 sides); equal
   diameters give a smoother cylinder than `cylinder` (12 sides). A wedge is a
   right-triangular prism [width, height, depth], centred, upright side at -X and
-  sloping down toward +X (rotate it for other ways round). Specify XYZ
+  sloping down toward +X (rotate it for other ways round).
+- Optional `groups` (up to 64): static named nodes `{ id, parent?, position }` that
+  joints and parts may name as `parent`, for files that carry several separate pieces
+  (a building kit's parts, each under its own `part_<id>` node). A group must hold something. Specify XYZ
   dimensions and position in meters. Optional XYZ Euler rotation uses degrees.
   Optional color is #RRGGBB and metalness ranges from 0 to 1.
 - The 16 KiB request limit still applies. Use compact JSON for larger assemblies.

@@ -104,3 +104,28 @@ it('builds wedge parts as right-triangular prisms, upright at -X, sloping down t
   }
 }, 60_000);
 
+it('builds static groups as named nodes that parts hang under, and refuses empty or unknown ones', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'custom-groups-'));
+  try {
+    const kit = { name: 'kit-groups', recipe: { kind: 'custom', name: 'Kit groups', joints: [],
+      groups: [{ id: 'part_a', position: [0, 0, 0] }, { id: 'part_b', position: [5, 0, 0] }],
+      parts: [
+        { id: 'a_0', parent: 'part_a', shape: 'box', dimensions: [1, 1, 1], position: [0, 0.5, 0] },
+        { id: 'b_0', parent: 'part_b', shape: 'wedge', dimensions: [1, 1, 0.2], position: [0, 0.5, 0] },
+      ] }, exports: ['glb'] };
+    const report = await runModelRequest(JSON.stringify(kit), join(root, 'kit'));
+    expect(report.attempts.at(-1)?.metrics.errors).toBe(0);
+    const bytes = await readFile(join(root, 'kit', 'kit-groups.glb'));
+    const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    const named = (name: string) => gltf.nodes.find((n: any) => n.name === name);
+    expect(named('part_b').translation?.[0]).toBeCloseTo(5, 4);
+    expect(named('part_b').children.map((i: number) => gltf.nodes[i].name)).toContain('b_0');
+    expect(gltf.animations ?? []).toHaveLength(0);
+    const parse = (recipe: object) => modelRequest.safeParse({ ...kit, recipe: { ...kit.recipe, ...recipe } }).success;
+    expect(parse({ groups: [...kit.recipe.groups, { id: 'part_c', position: [0, 0, 0] }] })).toBe(false);
+    expect(parse({ parts: [{ ...kit.recipe.parts[0], parent: 'part_x' }, kit.recipe.parts[1]] })).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);
+
