@@ -146,9 +146,9 @@ class ShadowMap {
 }
 
 function surface(material: MeshStandardMaterial, face: Vector3, normals: Vector3[] | undefined,
-  a: number, b: number, c: number, shadows?: ShadowMap): Shader {
+  a: number, b: number, c: number, shadows?: ShadowMap, tint?: Color): Shader {
   const shadow = shadows?.receiver(face);
-  const color = material.color;
+  const color = tint ?? material.color;
   const flat = color.clone().multiplyScalar(0.4 + 0.85 * Math.max(0, face.dot(light)));
   const rgb = flat.getHex();
   if (!normals && !shadow) return () => rgb;
@@ -230,7 +230,10 @@ function drawView(scene: Object3D, view: keyof typeof directions, image: PNG, ti
         const face = new Vector3().subVectors(vertices[b], vertices[a])
           .cross(new Vector3().subVectors(vertices[c], vertices[a])).normalize();
         if (face.z < 0) face.negate();
-        const shade = surface(material, face, material.flatShading ? undefined : normals, a, b, c, shadows);
+        const colors = material.vertexColors && mesh.geometry.getAttribute('color');
+        // Faceted assets store the same linear tint on each corner.
+        const tint = colors ? new Color().fromBufferAttribute(colors, a).multiply(material.color) : undefined;
+        const shade = surface(material, face, material.flatShading ? undefined : normals, a, b, c, shadows, tint);
         triangle(vertices[a], vertices[b], vertices[c], size, depth, pixels, shade);
       }
     }

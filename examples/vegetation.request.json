@@ -1,0 +1,10 @@
+{
+  "name": "spruce-stand",
+  "recipe": {
+    "generator": "tree", "species": "spruce", "style": "foundry-vale",
+    "age": "mature", "seed": 1842, "branchDepth": 3,
+    "canopyDensity": 0.78, "asymmetry": 0.35, "rootFlare": 0.8,
+    "variants": 3, "lodLevels": 4, "wind": true
+  },
+  "exports": ["glb", "png"]
+}

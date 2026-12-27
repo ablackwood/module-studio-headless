@@ -1,0 +1,14 @@
+[
+  { "tool": "studio_session_status", "args": {} },
+  { "tool": "scene_summary", "args": {} },
+  { "tool": "list_vegetation_species", "args": {} },
+  { "tool": "plan_vegetation", "args": { "recipe": {
+    "generator": "tree", "species": "oak", "height": 14, "seed": 1842, "branchDepth": 4, "variants": 12
+  } } },
+  { "tool": "generate_vegetation", "args": {
+    "outputPath": "model-output/oak-grove",
+    "recipe": {
+      "generator": "tree", "species": "oak", "height": 14, "seed": 1842, "branchDepth": 4, "variants": 12
+    }
+  } }
+]

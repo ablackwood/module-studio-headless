@@ -24,7 +24,7 @@ import { registerHeadlessNodeKernels } from './headless-kernels';
 
 const studioRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exportsDir = resolve(studioRoot, 'exports');
-function assertSafeOutputPath(
+export function assertSafeOutputPath(
   filePath: string,
   expectedExtension: '.moduleproj' | '.glb' | '.stl' | '.png',
   allowExportsOverwrite = false,

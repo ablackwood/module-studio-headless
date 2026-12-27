@@ -1,3 +1,5 @@
+import { profiles, treeRecipe } from '../src/vegetation/recipe';
+import { generateVegetation, planVegetation } from './vegetation';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import pkg from '../package.json' with { type: 'json' };
 import { z } from 'zod';
@@ -417,6 +419,22 @@ export function createStudioMcpServer(
       }) }] };
     }
   });
+
+  tool('list_vegetation_species', {
+    description: 'List tree profiles with mature height in metres and normalized crown dimensions.',
+    inputSchema: {}, annotations: readOnly,
+  }, () => invokeRuntime(async () => profiles));
+
+  tool('plan_vegetation', {
+    description: 'Count tree GLBs and triangles by detail level without changing the scene or writing files.',
+    inputSchema: { recipe: treeRecipe }, annotations: readOnly,
+  }, ({ recipe }) => invokeRuntime(async () => planVegetation(recipe)));
+
+  tool('generate_vegetation', {
+    description: 'Bake seeded trees as validated GLB variants with LOD and PNG sheets in a NEW absolute directory. Leaves the current project untouched.',
+    inputSchema: { recipe: treeRecipe, outputPath: z.string().min(1).max(4096) },
+    annotations: { destructiveHint: false, readOnlyHint: false },
+  }, ({ recipe, outputPath }) => invokeRuntime(() => generateVegetation(recipe, outputPath, recipe.species, true, requestSignals.getStore())));
 
   tool('render_preview', {
     description: 'CPU PNG of the exportable rest pose or a joint clip at time in seconds. Sheet: iso/front above right/top. Returns an inline image; optionally writes an absolute PNG path. Specify rootId for multiple roots.',

@@ -7,6 +7,56 @@ the same stdio MCP server that agents use.
 See [AGENTS.md](AGENTS.md) for the modeling workflow, revision rules, and
 how to pass object IDs between operations.
 
+## Generate procedural trees
+
+Use Node 24 with dependencies installed. Both examples need a fresh destination for each run.
+
+```powershell
+node bin/studio.mjs schema generate_vegetation
+node bin/studio.mjs run examples/vegetation.json
+node --import tsx scripts/model-job.ts examples/vegetation.request.json model-output/spruce-stand
+```
+
+The CLI example creates 12 oaks in `model-output/oak-grove`. The second command that generates trees
+uses the cloud request format. It creates three spruces. A tree request accepts a name, recipe and
+`["glb"]` or `["glb","png"]`. It operates independently of the current editable Studio scene.
+
+| Recipe field | Values |
+| --- | --- |
+| generator, style | Required `tree`, default style `foundry-vale` |
+| species | oak, maple, beech, birch, pine, spruce, fir |
+| age, height | sapling, young, mature (default), old. Optional 1-45 m override. Age still affects proportions. |
+| seed, variants | Unsigned 32-bit seed, 1-16 variants. Defaults are 1 and 1. |
+| branchDepth, lodLevels | Integers 1-4, default 3 and 4 respectively |
+| canopyDensity, asymmetry, rootFlare | 0-1, default 0.78, 0.35, 0.8. Zero density gives bare wood. |
+| wind | Defaults to true. Includes a vertex attribute for use in a runtime shader. |
+
+The generator grows a tapered skeleton once per seed. It sweeps bark rings and roots, then
+builds faceted foliage around forks or needle fans along boughs. Levels reuse branch anchors,
+reduce ring and limb counts, and group the canopy into larger volumes. LOD0 has the most detail.
+The ground pivot is at the origin with +Y up. Visible crown width, depth and total height are
+matched across levels. These are visual meshes with intersecting branch junctions.
+
+Each GLB has one primitive and one material with linear vertex colors. `_WIND` is a float VEC3
+with squared normalized height, seed phase in [0,1) and foliage mask. Three.js GLTFLoader exposes
+it as `_wind`. Multiply sway by the first component to pin the roots. Supply per-instance phase
+variation when repeating a tree. The host controls instancing, animation and LOD selection.
+
+`manifest.json` records the resolved recipe, per-model seed, bounds, horizontal radius,
+triangles, bytes and warnings. Reproduce a variant by setting its seed and `variants: 1`.
+Check `validation.json` for a successful complete batch. Every GLB goes through Khronos
+validation. Failed or interrupted runs may leave partial output. Use a new directory to retry.
+`views.png` shows four views of the first near tree. In `levels.png` rows follow seed order and
+columns progress from near to far. Each tile is individually framed.
+
+### Foundry Vale forest catalog
+
+Run `node --import tsx scripts/tree02.ts model-output/tree02` with a new destination to bake
+all seven species at four ages and four detail levels. The catalog contains 112 GLBs.
+The near mesh uses small clusters around fork tips and overlapping sprays on individual
+boughs. Review the spaces between branches at a common physical scale as well as the
+individually framed previews. Mature oak uses 13,266 triangles and mature spruce uses 12,042.
+
 ## Run a cloud job without installing the engine
 
 After private publication, enable Actions and put `.github/workflows/model.yml`
@@ -41,7 +91,7 @@ uploads one `model-RUN_ID-ATTEMPT` artifact for seven days. Download it
 before expiry. No permanent server or agent-side Node installation is needed.
 
 The cloud interface accepts a single request up to 16 KiB, not a CLI step
-array. See `request.schema.json` for `hydraulic-lift`, `hydraulic-cylinder`,
+array. For trees see **Generate procedural trees** above. For mechanical jobs see `request.schema.json` for `hydraulic-lift`, `hydraulic-cylinder`,
 `hinged-case`, `linear-slide` and `wheel`, or define a new `custom` assembly below. Use meters, degrees and seconds.
 `png` produces rest and full-travel sheets. `mechanism` requires a lift and
 `glb`. `moduleproj`, `stl` and previews use the authored model. Quality gates

@@ -1,6 +1,6 @@
 ---
 name: module-studio
-description: Create, edit, measure, preview and export 3D models with Module Studio Headless. Use for native B-rep CAD, lightweight mesh assemblies, animated mechanical joints, editable .moduleproj files, GLB, STL and PNG previews.
+description: Create, edit, measure, preview and export 3D models with Module Studio Headless. Use for native B-rep CAD, seeded procedural trees, lightweight mesh assemblies, animated mechanical joints, editable .moduleproj files, GLB, STL and PNG previews.
 ---
 
 # Module Studio modeling
@@ -15,6 +15,18 @@ joints, normalized key times and local part transforms. Read README for limits.
 Wait for that run to succeed, then download its artifact and check
 `validation.json`. Do not send CLI steps or paths to the workflow.
 If no interface is available, report the limitation instead of inventing outputs.
+
+## Procedural trees
+
+For vegetation use `list_vegetation_species`, then `plan_vegetation` with a recipe such as
+`{"generator":"tree","species":"oak","seed":1842,"variants":3,"lodLevels":4}`.
+Check the triangle counts against the target scene. Use the same recipe with
+`generate_vegetation` and an absolute `outputPath` naming a new directory. These tools
+leave the project unchanged and require no revision. CLI example in `examples/vegetation.json`.
+For a remote batch use `examples/vegetation.request.json` and request both glb and png.
+Inspect `views.png` and `levels.png` for silhouette, roots, crown gaps and transitions.
+Check `validation.json` and retain `manifest.json` as the editable recipe and seed record.
+Use the selected variant seed with variants set to 1 for revisions. Wind weights need a game shader.
 
 ## Choose the representation
 
@@ -58,6 +70,14 @@ If no interface is available, report the limitation instead of inventing outputs
    files, and inspect `validate_glb_file` for errors, warnings and expected
    clips. Report real file paths and unresolved issues. Do not claim a visual
    review if you cannot inspect the images.
+
+## Repeated stock, pallets and lifting frames
+
+- Start with the consuming application's unit dimensions, mass, carrier pattern and count. Keep the single piece, loaded carrier and reusable handling parts at the same metre scale. Record the long axis, ground origin, fork pockets and lifting eye in local coordinates. Distinguish a nominal unit size from the measured envelope over straps, seals and blocking.
+- Generate placements from the actual count. For example a 5 by 9 layer with 400 bricks ends after 40 pieces on course nine. Check that bands have support over missing slots. Add packers where necessary. Offset colour variations by course as well as by piece so a repeating palette cannot make a whole stack look solid.
+- Custom part dimensions have a 1 mm minimum. Recheck scaled labels, strap thickness and fasteners. Use a static custom assembly with no joints for fixed loads. For dense packs, keep the carrier and complete groups of units as separate native projects at a common origin. Split at unit boundaries, preserve every piece and check each project's geometry budget.
+- Measure a named leaf with measure_body and compare its bounds with the exported mesh in world space. Measure the overall envelope from the export report and reloaded bounds. A group has no single solid volume. Use inventory data for weight. For identical static transport loads, batch by rigid frame and bake colours, then validate the final GLB again. Retain separate editable sources for individual picking and unloading.
+- Test on the real lifting rig. Transform tine vertices into carriage coordinates and measure their full thickness and lateral sweep against the runners, feet and deck. Check hook throat, sling eye, sling length, saddle, blocking and load base together. Include those offsets in the reach solver. Inspect pickup, travel, release and empty poses and confirm the old load is hidden after a change.
 
 ## CLI fallback
 

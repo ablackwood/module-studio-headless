@@ -5,7 +5,10 @@ import { mechanicalRecipe } from '../src/agent/mechanicalRecipes';
 import { qualityTargets } from '../src/agent/modelQuality';
 import { StudioRuntime } from './mcp-runtime';
 
-export const modelRequest = z.strictObject({
+import { treeRecipe } from '../src/vegetation/recipe';
+import { generateVegetation } from './vegetation';
+
+const assemblyRequest = z.strictObject({
   name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
   recipe: mechanicalRecipe,
   animation: z.strictObject({ duration: z.number().min(0.1).max(120) }).optional(),
@@ -15,12 +18,23 @@ export const modelRequest = z.strictObject({
   .refine(r => !r.exports.includes('mechanism') ||
     (r.recipe.kind === 'hydraulic-lift' && r.exports.includes('glb')), 'Mechanism requires hydraulic-lift and glb.');
 
+const vegetationRequest = z.strictObject({
+  name: assemblyRequest.shape.name,
+  recipe: treeRecipe,
+  exports: z.array(z.enum(['glb', 'png'])).min(1).max(2),
+}).refine(job => job.exports.includes('glb') && new Set(job.exports).size === job.exports.length,
+  'Tree exports require glb and optionally png.');
+
+export const modelRequest = z.union([assemblyRequest, vegetationRequest]);
+
 export function requestSchema() {
   const schema = z.toJSONSchema(modelRequest, { io: 'input' });
   return {
     ...schema,
     allOf: [
       { properties: { exports: { uniqueItems: true } } },
+      { if: { properties: { recipe: { required: ['generator'] } } },
+        then: { properties: { exports: { contains: { const: 'glb' } } } } },
       {
         if: { properties: { exports: { contains: { const: 'mechanism' } } } },
         then: { properties: {
@@ -34,7 +48,12 @@ export function requestSchema() {
 
 export async function runModelRequest(input: string, directory: string) {
   if (Buffer.byteLength(input) > 16_384) throw new Error('Request exceeds 16 KiB.');
-  const job = modelRequest.parse(JSON.parse(input));
+  const data = JSON.parse(input);
+  if (data?.recipe?.generator === 'tree') {
+    const job = vegetationRequest.parse(data);
+    return generateVegetation(job.recipe, directory, job.name, job.exports.includes('png'));
+  }
+  const job = assemblyRequest.parse(data);
   const runtime = new StudioRuntime();
   const duration = job.animation?.duration ?? 4;
   const created = runtime.createAssembly(job.recipe, duration, 0);
