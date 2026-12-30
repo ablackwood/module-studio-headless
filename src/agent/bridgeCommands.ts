@@ -10,6 +10,7 @@ import { applySolidSchema, editSolidSchema, solidOptionsSchema } from './solidBo
 import { cadInspectionInput, discoveryInput, jsonSchema } from './interfaceSchemas';
 
 const parameterKeys: Record<EditorMethod, readonly string[]> = {
+  createParametricPart:['spec','dryRun','expectedRevision','requestId'],
   inspectPartParameters:['objectId'], updatePartParameters:['objectId','set','dryRun','expectedRevision','requestId'],
   inspectEngineering: [], evaluateEngineering: ['text', 'dimension'], editEngineering: ['definition', 'expectedRevision', 'requestId'],
   solveSketch: ['sketch', 'drag', 'requestId'], measureBody: ['objectId', 'requestId'],

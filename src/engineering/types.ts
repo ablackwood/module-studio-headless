@@ -6,6 +6,7 @@ export interface EngineeringExpression {
   references: { name: string; id: string }[];
 }
 export interface EngineeringParameter {
+  local?: { version:1; name:string; role:"input"|"derived" };
   version: 1;
   id: string;
   name: string;
@@ -15,6 +16,7 @@ export interface EngineeringParameter {
 export const featureProperties = ['dimensions.x', 'dimensions.y', 'dimensions.z', 'radius', 'height', 'depth', 'angle', 'distance', 'tool.radius', 'tool.height', 'tool.depth', 'tool.angle'] as const;
 export type FeatureProperty = typeof featureProperties[number];
 export interface FeatureExpressionBinding {
+  plate?: PlateBinding;
   id: string;
   objectId: string;
   featureId: string;
@@ -36,3 +38,10 @@ export type SketchConstraint = { id: string } & (
   | { kind: 'angle'; a: string; b?: string; expression: EngineeringExpression }
   | { kind: 'parallel' | 'perpendicular' | 'equal' | 'concentric' | 'tangent'; a: string; b: string }
 );
+export interface PlateBinding {
+  version:1;
+  key:string;
+  width:EngineeringExpression;
+  height:EngineeringExpression;
+  holes:{key:string;x:EngineeringExpression;y:EngineeringExpression;diameter:EngineeringExpression}[];
+}

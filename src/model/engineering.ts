@@ -1,3 +1,4 @@
+import { plateExpressions, plateSketch } from '../engineering/plate';
 import { engineeringInput } from '../engineering/schema';
 import { evaluateExpression, expressionLimits } from '../engineering/expression';
 import type { EngineeringDefinition, EngineeringExpression, EngineeringParameter, FeatureProperty } from '../engineering/types';
@@ -39,6 +40,10 @@ export function resolveEngineering(input: EngineeringDefinition): EngineeringDef
   for (const parameter of byName.values()) resolve(parameter.name);
   const parametersById = Object.fromEntries([...evaluated].map(([id, value]) => [id, value]));
   const environment = parameterEnvironment({ version: 1, parametersById, bindings: [] });
+  for (const b of parsed.bindings) if (b.plate) {
+    if (b.property !== 'depth') throw new Error('A plate sketch requires an extrusion depth binding.');
+    for (const e of plateExpressions(b.plate)) Object.assign(e, evaluateExpression(e.text,'length',environment));
+  }
   const bindings = parsed.bindings.map(binding => ({ ...binding,
     expression: evaluateExpression(binding.expression.text, featureDimension(binding.property), environment) }));
   const ids = new Set<string>(), targets = new Set<string>();
@@ -100,6 +105,11 @@ export function validateEngineeringProject(project: EngineeringProject): void {
     const object = project.objectsById[binding.objectId], source = object?.sourceId ? project.geometrySourcesById[object.sourceId] : undefined;
     const feature = source?.type === 'cad' ? source.history.find(row => row.id === binding.featureId)?.feature : undefined;
     if (!feature) throw new Error(`Bound CAD feature ${binding.featureId} is no longer live. Detach its expression before deleting or retaining the body.`);
+    if (normalized.plate) {
+      if(feature.kind!=='extrude' || feature.sketchId || sketchSignature(normalized.plate)!==sketchSignature(binding.plate) ||
+        sketchSignature(feature.sketch)!==sketchSignature(plateSketch(normalized.plate,normalized.expression.value)))
+        throw new Error('Bound sketch '+binding.featureId+' differs from its binding. Repair or detach it first.');
+    }
     const value = featureValue(feature, binding.property);
     if (!sameExpression(binding.expression, normalized.expression) || Math.abs(value - normalized.expression.value) > Math.max(1e-14, Math.abs(value) * 1e-12))
       throw new Error(`Bound ${binding.property} differs from its stored expression. Edit or detach it in Parameters, not as an independent numeric value.`);
@@ -172,8 +182,10 @@ export async function prepareEngineeringEdit(project: Project, definition: Engin
           Object.assign(primitive, bindSketchGeometry(primitive, definition.geometry));
         } else if (primitive.sketch) primitive.sketch = await resolveSketch(primitive.sketch);
       }
-      for (const binding of engineering.bindings.filter(b => b.objectId === object.id && b.featureId === originalRow.id))
+      for (const binding of engineering.bindings.filter(b => b.objectId === object.id && b.featureId === originalRow.id)) {
         featureValue(feature, binding.property, binding.expression.value);
+        if (binding.plate && feature.kind==='extrude') feature.sketch=plateSketch(binding.plate,feature.depth);
+      }
       if (sketchSignature(feature) === sketchSignature(currentRow.feature)) continue;
       replacements.set(originalRow.id, feature);
     }

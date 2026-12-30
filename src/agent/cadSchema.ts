@@ -26,9 +26,9 @@ export const sketchContourInput = z.object({
 export const cadSketchInput = sketchContourInput.extend({
   version: z.literal(1),
   plane: z.object({ origin: z.tuple([coordinate, coordinate, coordinate]), x: vec3, y: vec3 }).strict(),
-  holes: z.array(sketchContourInput).max(16).optional(),
+  holes: z.array(sketchContourInput).max(32).optional(),
   constraints: z.array(sketchConstraintInput).max(128).optional(),
-}).strict().describe('Exact meter sketch: orthonormal plane, connected lines/three-point circular arcs. Final endpoint equals start. One outer contour and up to 16 non-touching holes, at most 64 total entities with unique stable IDs. Optional persistent solved line/arc constraints; expressions retain canonical meters/radians and explicit parameter identities.');
+}).strict().describe('Exact meter sketch: orthonormal plane, connected lines/three-point circular arcs. Final endpoint equals start. One outer contour and up to 32 non-touching holes, at most 68 total entities with unique stable IDs. Optional persistent solved line/arc constraints; expressions retain canonical meters/radians and explicit parameter identities.');
 const profile = z.array(z.tuple([coordinate, coordinate])).min(3).max(64)
   .describe('One simple closed polyline in meters; omit repeated endpoint. No holes/arcs/constraints. Extrude XY; revolve [nonnegative radius,z] around Z.');
 const primitiveVariants = [

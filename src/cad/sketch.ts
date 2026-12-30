@@ -131,7 +131,7 @@ export function sketchContainsPoint(contour: CadSketchContour, point: SketchPoin
         const derivative = Math.cos(a) * Math.sign(sweep);
         const end = Math.abs(sweep);
         // Half-open crossings include lower endpoints and exclude upper endpoints.
-        if (progress < end && progress > 1e-12 || progress <= 1e-12 && derivative > 0 ||
+        if (progress < end - 1e-12 && progress > 1e-12 || Math.min(progress, tau - progress) <= 1e-12 && derivative > 0 ||
           Math.abs(progress - end) <= 1e-12 && derivative < 0) {
           if (center[0] + radius * Math.cos(a) > point[0]) crossings++;
         }
@@ -168,7 +168,7 @@ export function validateCadSketch(value: CadSketch, radial = false): void {
   }
   if (Math.abs(sketchArea(value)) <= 1e-14) throw new Error('Sketch must enclose a non-zero area.');
   if (radial && sketchBounds(value).min[0] < -T) throw new Error('Revolve sketch must not cross its radius-zero axis, including arc extrema.');
-  if (value.holes !== undefined && (!Array.isArray(value.holes) || value.holes.length > 16)) throw new Error('Sketch supports at most 16 inner contours.');
+  if (value.holes !== undefined && (!Array.isArray(value.holes) || value.holes.length > 32)) throw new Error('Sketch supports at most 32 inner contours.');
   const contours = sketchContours(value);
   for (const [index, hole] of (value.holes ?? []).entries()) {
     if (!hole || !Array.isArray(hole.segments)) throw new Error('Every hole requires a closed line/arc contour.');
@@ -178,7 +178,7 @@ export function validateCadSketch(value: CadSketch, radial = false): void {
       throw cause;
     }
   }
-  if (contours.reduce((n, c) => n + c.segments.length, 0) > 64) throw new Error('Sketch supports at most 64 entities across its outer boundary and holes.');
+  if (contours.reduce((n, c) => n + c.segments.length, 0) > 68) throw new Error('Sketch supports at most 68 entities across its outer boundary and holes.');
   const ids = contours.flatMap(c => c.segments.map(s => s.id));
   if (new Set(ids).size !== ids.length) throw new Error('Sketch entity IDs must be unique across all contours.');
   for (let i = 1; i < contours.length; i++) {

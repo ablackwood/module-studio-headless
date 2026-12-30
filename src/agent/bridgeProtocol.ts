@@ -13,6 +13,6 @@ export const editorMethods = [
   'getMaterial', 'listMaterials', 'inspectMoveAnchors',
   'extractFaceSketch', 'editSketchProfile', 'sketchToFaceSplit',
   'inspectSketches', 'finishSketch', 'editSavedSketch', 'discardSketch',
-  'inspectPartParameters', 'updatePartParameters', 'inspectEngineering', 'evaluateEngineering', 'editEngineering', 'solveSketch', 'measureBody',
+  'createParametricPart', 'inspectPartParameters', 'updatePartParameters', 'inspectEngineering', 'evaluateEngineering', 'editEngineering', 'solveSketch', 'measureBody',
 ] as const;
 export type EditorMethod = typeof editorMethods[number];

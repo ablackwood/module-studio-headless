@@ -84,13 +84,13 @@ it('merges two local inputs atomically, rejects invalid batches and supports und
   const before = store.getSnapshot();
   const edit = (set: Record<string, string>, dryRun = false) =>
     api.runOperation('updatePartParameters', { objectId, set, dryRun }, before.revision);
-  const invalid: Record<string,string>[] = [
+  const invalid: Record<string, string>[] = [
     { stock: '4 mm', extra: '3 deg' },
     { total: '1 mm' },
     { stock: 'extra', extra: 'stock' },
     { missing: '3 mm' },
-  ]; for (const set of invalid)
-    expect((await edit(set)).ok).toBe(false);
+  ];
+  for (const set of invalid) expect((await edit(set)).ok).toBe(false);
   const set = { extra: '5 mm', stock: '4 mm' };
   expect(await edit(set, true)).toMatchObject({ ok: true, result: { rebuiltBodies: 1, committed: false } });
   expect(store.getSnapshot()).toBe(before);
@@ -100,3 +100,94 @@ it('merges two local inputs atomically, rejects invalid batches and supports und
   store.undo();
   expect(store.getSnapshot().project).toEqual(before.project);
 }, 60000);
+
+import raw from './plate.json';
+import { createPartInput } from '../src/engineering/partSpec';
+import { sketchArc } from '../src/cad/sketch';
+const { spec } = createPartInput.parse({ spec: raw });
+function plateSession() {
+  registerHeadlessNodeKernels();
+  const store = new EditorStore(createProject());
+  return { store, api: new AgentSession(store) };
+}
+function geometry(store: EditorStore, id: string) {
+  const p = store.getSnapshot().project;
+  const s = p.geometrySourcesById[p.objectsById[id].sourceId!];
+  if (s.type !== 'cad' || s.history[0].feature.kind !== 'extrude') throw Error();
+  const { depth, sketch } = s.history[0].feature;
+  const arcs = sketch!.holes!.map((h) => {
+    const a = h.segments[0];
+    if (a.kind !== 'arc') throw Error();
+    return { ...sketchArc(h.start, a.via, a.end), id: a.id };
+  });
+  return { depth, arcs };
+}
+it('compiles a native plate and replays signed locations, bore and depth', async () => {
+  const { api, store } = plateSession();
+  const made = await api.runAsync('createParametricPart', { spec }, 0);
+  if (!made.ok) throw Error(JSON.stringify(made));
+  const { objectId } = made.result;
+  async function check(pitch: number, d: number, t: number) {
+    const { arcs, depth } = geometry(store, objectId);
+    expect(depth * 1000).toBeCloseTo(t);
+    expect(arcs.map((a) => a.id)).toEqual(['left-lower', 'right-lower']);
+    arcs.forEach((a, i) => {
+      expect(a.center[0] * 1000).toBeCloseTo((i - 0.5) * pitch, 6);
+      expect(a.center[1]).toBeCloseTo(0, 9);
+      expect(a.radius * 2000).toBeCloseTo(d, 6);
+    });
+    const measured = await api.measureBody({ objectId });
+    if (!measured.ok) throw Error(measured.error);
+    expect((measured.result as { volume: number }).volume * 1e9).toBeCloseTo(
+      (3300 - 2 * Math.PI * (d / 2) ** 2) * t,
+      3,
+    );
+  }
+  await check(68, 4.6, 5);
+  const edit = (set: Record<string, string>) =>
+    api.runAsync('updatePartParameters', { objectId, set }, store.getSnapshot().revision);
+  const before = store.getSnapshot();
+  expect(await edit({ thickness: '6 mm', pitch: '110 mm' })).toMatchObject({
+    code: 'HOLE_OUTSIDE_PLATE',
+    details: { path: 'features[1].x' },
+  });
+  expect(await edit({ pitch: '4 mm' })).toMatchObject({ code: 'HOLES_INTERSECT' });
+  expect(store.getSnapshot()).toBe(before);
+  for (const [name, value, pitch, d, t] of [
+    ['pitch', '72 mm', 72, 4.6, 5],
+    ['thickness', '0.25 in', 72, 4.6, 6.35],
+    ['bore', '5 mm', 72, 5, 6.35],
+  ] as const) {
+    const result = await edit({ [name]: value });
+    if (!result.ok) throw Error(JSON.stringify(result));
+    await check(pitch, d, t);
+  }
+}, 60000);
+it('accepts 32 independent through bores and rejects excess or malformed specs', async () => {
+  const { api, store } = plateSession();
+  const features = [
+    spec.features[0],
+    ...Array.from({ length: 32 }, (_, i) => ({
+      kind: 'throughHole',
+      key: 'cut' + i,
+      x: (i % 16) * 6 - 45 + ' mm',
+      y: (i < 16 ? -6 : 6) + ' mm',
+      diameter: 'bore',
+    })),
+  ];
+  const before = store.getSnapshot();
+  for (const change of [
+    { features: [...features, features[1]] },
+    { features: [...spec.features, spec.features[1]] },
+    { version: 2 },
+    { unknown: true },
+    { inputs: { constructor: spec.inputs.bore } },
+    { derived: { halfPitch: { dimension: 'length', text: 'halfPitch' } } },
+    { derived: { halfPitch: { dimension: 'length', text: 'noSuchName' } } },
+    { inputs: { ...spec.inputs, bore: { dimension: 'length', text: '3 deg' } } },
+  ])
+    expect((await api.createParametricPart({ spec: { ...spec, ...change } }, 0)).ok).toBe(false);
+  expect(store.getSnapshot()).toBe(before);
+  const result = await api.createParametricPart({ spec: { ...spec, features } }, 0);
+  if (!result.ok) throw Error(result.error);
+}, 90000);

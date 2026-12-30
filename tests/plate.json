@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "name": "Crew mounting plate",
+  "inputs": {
+    "plateWidth": {
+      "dimension": "length",
+      "text": "110 mm"
+    },
+    "plateHeight": {
+      "dimension": "length",
+      "text": "30 mm"
+    },
+    "thickness": {
+      "dimension": "length",
+      "text": "5 mm"
+    },
+    "pitch": {
+      "dimension": "length",
+      "text": "68 mm"
+    },
+    "bore": {
+      "dimension": "length",
+      "text": "4.6 mm"
+    }
+  },
+  "derived": {
+    "halfPitch": {
+      "dimension": "length",
+      "text": "pitch / 2"
+    }
+  },
+  "features": [
+    {
+      "key": "base",
+      "kind": "plate",
+      "width": "plateWidth",
+      "height": "plateHeight",
+      "depth": "thickness"
+    },
+    {
+      "key": "left",
+      "kind": "throughHole",
+      "x": "-halfPitch",
+      "y": "0 mm",
+      "diameter": "bore"
+    },
+    {
+      "key": "right",
+      "kind": "throughHole",
+      "x": "halfPitch",
+      "y": "0 mm",
+      "diameter": "bore"
+    }
+  ]
+}

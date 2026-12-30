@@ -9,10 +9,13 @@ export const engineeringExpressionInput = z.object({
   value: z.number().finite(), references: z.array(z.object({ name: z.string().refine(validParameterName), id }).strict()).max(expressionLimits.parameters),
 }).strict();
 export const engineeringParameterInput = z.object({
+  local:z.strictObject({version:z.literal(1),name:z.string().refine(validParameterName),role:z.enum(["input","derived"])}).optional(),
   version: z.literal(1), id, name: z.string().refine(validParameterName, 'Use a unique identifier, not a unit/reserved word.'),
   ownerId: id.nullable(), expression: engineeringExpressionInput,
 }).strict();
 export const featureBindingInput = z.object({
+  plate:z.strictObject({version:z.literal(1),key:z.string().refine(validParameterName),width:engineeringExpressionInput,height:engineeringExpressionInput,
+    holes:z.array(z.strictObject({key:z.string().refine(validParameterName),x:engineeringExpressionInput,y:engineeringExpressionInput,diameter:engineeringExpressionInput})).max(32)}).optional(),
   id, objectId: id, featureId: id, property: z.enum(featureProperties), expression: engineeringExpressionInput,
 }).strict();
 export const engineeringInput = z.object({
