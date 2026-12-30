@@ -119,7 +119,7 @@ export function validateEngineeringProject(project: EngineeringProject): void {
   }
 }
 const preparations = new WeakMap<object, { input: Project; result: Project }>();
-export interface PreparedEngineeringEdit { rebuiltBodies: number }
+export interface PreparedEngineeringEdit { rebuiltBodies: number; affectedObjectIds:string[] }
 export async function prepareEngineeringEdit(project: Project, definition: EngineeringDefinition, signal?: AbortSignal): Promise<PreparedEngineeringEdit> {
   const engineering = resolveEngineering(definition), original = engineeringDefinition(project), environment = parameterEnvironment(engineering);
   for (const parameter of [...Object.values(original.parametersById), ...Object.values(engineering.parametersById)]) {
@@ -195,7 +195,7 @@ export async function prepareEngineeringEdit(project: Project, definition: Engin
   const issues = validateProject(working);
   if (issues.length) throw new Error(issues.map(issue => issue.message).join('; '));
   packageDocument(working);
-  const result = { rebuiltBodies: rebuilt.size };
+  const result = { rebuiltBodies: rebuilt.size, affectedObjectIds:[...rebuilt] };
   preparations.set(result, { input: project, result: working });
   return result;
 }

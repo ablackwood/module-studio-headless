@@ -1,3 +1,5 @@
+import { inspectPartInput, updatePartInput, PartError } from '../engineering/partSpec';
+import { inspectPart, preparePartUpdate } from '../model/partParameters';
 import { assemblyScript, mechanicalRecipe, type MechanicalRecipe } from './mechanicalRecipes';
 import { addContainer, addPreset, deleteObject, duplicateObject, generatePointGrid, groupObjects, makeUnique, reparentObject, ungroupObject } from '../model/commands';
 import { convertToEditable, moveMeshVertices, extrudeMeshFace, bakeMeshScale, getEditableSource, setMeshFaceMaterial } from '../model/modeling';
@@ -128,6 +130,7 @@ export interface CapabilityDescriptor {
   requiredRevision?: boolean;
 }
 export interface AsyncAgentArguments {
+  updatePartParameters: ReturnType<typeof updatePartInput.parse>;
   editEngineering: { definition: EngineeringDefinition };
   finishSketch: { geometry: SketchGeometry; name: string; ownerId?: string | null };
   editSavedSketch: { sketchId: string; geometry: SketchGeometry; name: string };
@@ -149,6 +152,7 @@ export interface AgentCadMutation {
   committed: true; objectId: string; sourceId: string; exportRootId?: string; volume?: number; triangles?: number;
 }
 export type AsyncAgentResult<K extends AsyncAgentCommandName> =
+  K extends 'updatePartParameters' ? Awaited<ReturnType<typeof preparePartUpdate>>['report'] & {committed:boolean} :
   K extends 'editEngineering' ? { committed: true; rebuiltBodies: number } :
     K extends 'importImage' | 'resizeImageAsset' | 'generateNormalAsset' ? AgentImageSummary :
     K extends 'applySolidBoolean' | 'editSolidBooleanOperation' ? unknown : AgentCadMutation;
@@ -831,6 +835,27 @@ export class AgentSession {
     catch (error) { return failure('MODELING_RECIPE_REJECTED', errorText(error)); }
   }
   get canEdit(): boolean { return this.store.canEdit; }
+  inspectPartParameters(input:unknown):AgentResult<unknown> {
+    const snapshot=this.store.getSnapshot();
+    try { return success(inspectPart(snapshot.project,inspectPartInput.parse(input).objectId),snapshot.revision); }
+    catch(error) { return failure('INVALID_PART',errorText(error),{details:{path:'objectId'}}); }
+  }
+  async updatePartParameters(input:unknown,revision:number,signal?:AbortSignal):Promise<AgentResult<unknown>> {
+    const snapshot=this.store.getSnapshot();
+    if(snapshot.revision!==revision) return failure('STALE_REVISION','Inspect again before editing.');
+    try {
+      this.store.assertWritable();
+      const {objectId,set,dryRun}=updatePartInput.parse(input);
+      const {prepared,report}=await preparePartUpdate(snapshot.project,objectId,set,signal);
+      if(signal?.aborted) return failure('CANCELLED','Edit cancelled.');
+      if(this.store.getSnapshot().revision!==revision) return failure('STALE_REVISION','Inspect again before editing.');
+      if(!dryRun) commitEngineeringEdit(this.store,prepared);
+      return success({...report,committed:!dryRun},this.store.getSnapshot().revision);
+    } catch(error) {
+      return failure(signal?.aborted?'CANCELLED':error instanceof PartError?error.code:'INVALID_PARAMETER',errorText(error),
+        {details:{objectId:(input as {objectId?:string})?.objectId,path:error instanceof PartError?error.path:'set'}});
+    }
+  }
   inspectEngineering(): AgentResult<EngineeringDefinition> {
     const snapshot = this.store.getSnapshot();
     return success(cloneDocument(engineeringDefinition(snapshot.project)), snapshot.revision);
@@ -918,6 +943,7 @@ export class AgentSession {
   }
   listInterfaceCapabilities(): CapabilityDescriptor[] {
     return [
+      { operation:'inspectPartParameters', description:'Inspect local part parameters.', parameters:jsonSchema(inspectPartInput) },
       { operation: 'inspectEngineering', description: 'Read native parameter definitions, stored expressions/references/canonical values and explicit feature bindings (introduced in schema 12).', parameters: object({}) },
       { operation: 'evaluateEngineering', description: 'Read-only bounded arithmetic/unit/named-parameter evaluation. Canonical m/rad, bare mm/degrees; dimensional and undefined-name errors are explicit.', parameters: jsonSchema(evaluateEngineeringInput) },
       { operation: 'solveSketch', description: 'Read-only exact line/arc draft solve in a cancellable PlaneGCS worker. Both constraint batches, DOF/redundancy, 100 iterations/five seconds, 10 nm/1e-7 rad verification. Does not publish a draft or native change.', parameters: jsonSchema(solveSketchInput) },
@@ -959,6 +985,7 @@ export class AgentSession {
   }
   listAsyncCapabilities(): CapabilityDescriptor[] {
     return [
+      { operation:'updatePartParameters', description:'Stage or commit local parameter changes.', parameters:jsonSchema(updatePartInput), returns:objectResult, mutates:true, atomic:true, undoable:true },
       { operation: 'editEngineering', description: 'Atomically replace parameters/feature bindings and rebuild explicit dependent sketches and native history. Cycles, invalid dimensions, locks, ambiguous retained replay, stale revisions and cancellation retain the previous document; one Undo step.',
         parameters: jsonSchema(editEngineeringInput), returns: objectResult, mutates: true, atomic: true, undoable: true },
       { operation: 'finishSketch', description: 'Finish a validated editable sketch without creating a body. Native schema 13, stable project/component ownership, one Undo step; no inferred links from identical coordinates.',
@@ -1221,6 +1248,7 @@ export class AgentSession {
         assertParameters({ ...(args as object), ...(interfaceDescriptor.requiredRevision ? { expectedRevision } : {}) }, interfaceDescriptor.parameters);
         const input = cloneDocument(args) as Record<string, unknown>;
         switch (operation) {
+          case 'inspectPartParameters': return this.inspectPartParameters(input);
           case 'inspectEngineering': return this.inspectEngineering();
           case 'evaluateEngineering': return this.evaluateEngineering(input);
           case 'solveSketch': return this.solveSketch({ ...input, ...(requestId ? { requestId } : {}) });
@@ -1259,6 +1287,7 @@ export class AgentSession {
       this.store.assertWritable();
       let result: AgentResult<unknown>;
       switch (operation) {
+        case 'updatePartParameters': result=await this.updatePartParameters(input,expectedRevision,controller.signal); break;
         case 'editEngineering': result = await this.editEngineering(input.definition as EngineeringDefinition, expectedRevision, controller.signal); break;
         case 'finishSketch': result = await this.finishSketch(input.geometry as SketchGeometry, input.name as string, expectedRevision, input.ownerId as string | null | undefined); break;
         case 'editSavedSketch': result = await this.editSavedSketch(input.sketchId as string, input.geometry as SketchGeometry, input.name as string, expectedRevision, controller.signal); break;
@@ -1301,6 +1330,10 @@ export class AgentSession {
       assertParameters({ ...(args as object), expectedRevision: snapshot.revision }, descriptor.parameters);
       this.store.assertWritable();
       const input = args as Record<string, unknown>;
+      if (operation === 'updatePartParameters') {
+        const args = updatePartInput.parse(input);
+        return this.updatePartParameters({...args, dryRun:true},snapshot.revision,signal);
+      }
       if (operation === 'editEngineering') {
         const definition = resolveEngineering(editEngineeringInput.parse(input).definition);
         if (evaluate) {

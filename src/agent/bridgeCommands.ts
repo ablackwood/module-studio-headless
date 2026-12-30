@@ -10,6 +10,7 @@ import { applySolidSchema, editSolidSchema, solidOptionsSchema } from './solidBo
 import { cadInspectionInput, discoveryInput, jsonSchema } from './interfaceSchemas';
 
 const parameterKeys: Record<EditorMethod, readonly string[]> = {
+  inspectPartParameters:['objectId'], updatePartParameters:['objectId','set','dryRun','expectedRevision','requestId'],
   inspectEngineering: [], evaluateEngineering: ['text', 'dimension'], editEngineering: ['definition', 'expectedRevision', 'requestId'],
   solveSketch: ['sketch', 'drag', 'requestId'], measureBody: ['objectId', 'requestId'],
   inspectSketches: [], finishSketch: ['geometry', 'name', 'ownerId', 'expectedRevision', 'requestId'],
@@ -87,6 +88,7 @@ export async function dispatchEditorCall(api: AgentSession, method: EditorMethod
     if (revision(args.expectedRevision) !== current.revision) return { ok: false, code: 'STALE_REVISION', error: 'Read the current scene before preparing/delivering artifacts.', revision: current.revision };
   }
   switch (method) {
+    case 'inspectPartParameters': return api.inspectPartParameters(args);
     case 'inspectEngineering': return api.inspectEngineering();
     case 'evaluateEngineering': return api.evaluateEngineering(args);
     case 'solveSketch': return api.solveSketch(args);

@@ -1,3 +1,4 @@
+import { inspectPartInput, updatePartInput } from '../src/engineering/partSpec';
 import { profiles, treeRecipe } from '../src/vegetation/recipe';
 import { generateVegetation, planVegetation } from './vegetation';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -240,6 +241,8 @@ export function createStudioMcpServer(
   }, args => invoke('listObjects', args));
   tool('inspect_sketches', { description: 'Read portable completed sketches, declared representations/planes and explicit dependent features.',
     inputSchema: {}, annotations: readOnly }, () => invoke('inspectSketches', {}));
+  tool('inspect_part_parameters',{description:'Read local inputs, dependencies and affected bodies.',inputSchema:inspectPartInput.shape,annotations:readOnly},args=>invoke('inspectPartParameters',args));
+  tool('update_part_parameters',{description:'Stage or commit one atomic parameter edit.',inputSchema:{...updatePartInput.shape,expectedRevision:revision}},args=>invoke('updatePartParameters',args));
   tool('inspect_engineering', { description: 'Read persistent parameters, unit-aware expressions, stable references and native feature bindings.',
     inputSchema: {}, annotations: readOnly }, () => invoke('inspectEngineering', {}));
   tool('evaluate_engineering', { description: 'Evaluate bounded arithmetic/units/current named parameters without changing the document. Canonical meters/radians.',
