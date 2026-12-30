@@ -58,6 +58,13 @@ export class StudioRuntime {
 
   readonly request = async (method: EditorMethod, params: Record<string, unknown>, signal?: AbortSignal) => {
     signal?.throwIfAborted();
+    if (signal && (method === 'createParametricPart' || method === 'updatePartParameters')) {
+      const requestId = crypto.randomUUID();
+      const abort = () => this.api.cancelOperation(requestId);
+      signal.addEventListener('abort', abort, { once: true });
+      try { return await dispatchEditorCall(this.api, method, { ...params, requestId }); }
+      finally { signal.removeEventListener('abort', abort); }
+    }
     return dispatchEditorCall(this.api, method, params);
   };
 

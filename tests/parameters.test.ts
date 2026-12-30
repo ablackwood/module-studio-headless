@@ -191,3 +191,65 @@ it('accepts 32 independent through bores and rejects excess or malformed specs',
   const result = await api.createParametricPart({ spec: { ...spec, features } }, 0);
   if (!result.ok) throw Error(result.error);
 }, 90000);
+
+import { exportStl } from '../src/io/stlExport';
+import { StudioRuntime } from '../scripts/mcp-runtime';
+it('cancels in-flight creation and never publishes previews', async () => {
+  const rt = new StudioRuntime();
+  const before = await rt.getSessionStatus();
+  const abort = new AbortController();
+  const pending = rt.request('createParametricPart', { spec, expectedRevision: 0 }, abort.signal);
+  abort.abort();
+  expect(await pending).toMatchObject({ ok: false, code: 'CANCELLED' });
+  expect(await rt.request('createParametricPart', { spec, expectedRevision: 0, dryRun: true })).toMatchObject({
+    ok: true,
+    revision: 0,
+    result: { committed: false },
+  });
+  expect(await rt.getSessionStatus()).toEqual(before);
+}, 60000);
+
+it('reopens two same-label plates, rejects broken bindings and commits only one competing edit', async () => {
+  const { api, store } = plateSession();
+  const a = await api.runAsync('createParametricPart', { spec }, 0);
+  const b = await api.runAsync('createParametricPart', { spec }, 1);
+  if (!a.ok || !b.ok) throw Error(JSON.stringify([a, b]));
+  const project = await decodeProject(await encodeProject(store.getSnapshot().project));
+  const reopened = new EditorStore(project),
+    session = new AgentSession(reopened);
+  const before = reopened.getSnapshot();
+  const objectId = b.result.objectId;
+  const invalid = structuredClone(project);
+  Object.assign(invalid.engineering!.bindings[0].plate!, { version: 2 });
+  await expect(encodeProject(invalid)).rejects.toThrow();
+  const binding = project.engineering!.bindings.find((row) => row.objectId === objectId)!;
+  const broken = await session.editCadFeature(
+    objectId,
+    binding.featureId,
+    { kind: 'box', dimensions: [0.1, 0.2, 0.1] },
+    before.revision,
+  );
+  expect(broken.ok).toBe(false);
+  expect(reopened.getSnapshot()).toBe(before);
+  const update = (pitch: string) =>
+    session.runAsync('updatePartParameters', { objectId, set: { pitch } }, before.revision);
+  const results = await Promise.all([update('72 mm'), update('76 mm')]);
+  expect(results.filter((r) => r.ok)).toHaveLength(1);
+  expect(results.find((r) => !r.ok)).toMatchObject({ code: 'STALE_REVISION' });
+  expect(geometry(reopened, a.result.objectId).arcs[0].center[0]).toBeCloseTo(-0.034, 8);
+  expect(geometry(reopened, objectId).arcs[0].center[0]).toBeCloseTo(results[0].ok ? -0.036 : -0.038, 8);
+  const after = reopened.getSnapshot().project;
+  expect(after.engineering!.bindings.map((b) => b.featureId)).toEqual(
+    project.engineering!.bindings.map((b) => b.featureId),
+  );
+  expect((await exportStl(after, b.result.exportRootId)).bytes.byteLength).toBeGreaterThan(84);
+  expect(session.inspectPartParameters({ objectId })).toMatchObject({
+    ok: true,
+    result: {
+      parameters: expect.arrayContaining([
+        expect.objectContaining({ name: 'halfPitch', dependencies: ['pitch'], editable: false }),
+        expect.objectContaining({ name: 'pitch', editable: true, shared: false }),
+      ]),
+    },
+  });
+}, 90000);

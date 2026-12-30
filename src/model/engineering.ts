@@ -106,7 +106,10 @@ export function validateEngineeringProject(project: EngineeringProject): void {
     const feature = source?.type === 'cad' ? source.history.find(row => row.id === binding.featureId)?.feature : undefined;
     if (!feature) throw new Error(`Bound CAD feature ${binding.featureId} is no longer live. Detach its expression before deleting or retaining the body.`);
     if (normalized.plate) {
-      if(feature.kind!=='extrude' || feature.sketchId || sketchSignature(normalized.plate)!==sketchSignature(binding.plate) ||
+      if (feature.kind !== 'extrude' || (feature.direction ?? 'positive') !== 'positive' ||
+          (feature.endScale ?? 1) !== 1 || (feature.tiltAngle ?? 0) !== 0)
+        throw new Error('Repair or detach plate extrusion ' + binding.featureId + ' before changing its direction or taper.');
+      if (feature.sketchId || sketchSignature(normalized.plate)!==sketchSignature(binding.plate) ||
         sketchSignature(feature.sketch)!==sketchSignature(plateSketch(normalized.plate,normalized.expression.value)))
         throw new Error('Bound sketch '+binding.featureId+' differs from its binding. Repair or detach it first.');
     }

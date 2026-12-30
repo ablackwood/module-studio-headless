@@ -1,3 +1,4 @@
+import { plateExpressions } from '../engineering/plate';
 import type { EngineeringDefinition, EngineeringExpression } from '../engineering/types';
 import { renameExpression } from '../engineering/expression';
 import type { Project } from './types';
@@ -24,7 +25,10 @@ export function collectEngineering(project: Project, subset: Subset, wholeProjec
   const original = project.engineering, objects = new Set(Object.keys(subset.objectsById)), needed = new Set<string>();
   const bindings = cloneDocument(original.bindings.filter(binding => objects.has(binding.objectId)));
   const reference = (expression: EngineeringExpression) => expression.references.forEach(ref => needed.add(ref.id));
-  bindings.forEach(binding => reference(binding.expression));
+  for (const binding of bindings) {
+    reference(binding.expression);
+    if (binding.plate) plateExpressions(binding.plate).forEach(reference);
+  }
   visitEngineeringExpressions(subset, reference);
   for (const parameter of Object.values(original.parametersById))
     if (parameter.ownerId ? objects.has(parameter.ownerId) : wholeProject) needed.add(parameter.id);
@@ -68,7 +72,9 @@ export function remapImportedEngineering(target: Project, imported: Project, obj
     remap(parameter.expression); parametersById[parameter.id] = parameter;
   }
   const bindings = incoming.bindings.map(binding => {
-    binding.id = fresh(); binding.objectId = objectIds.get(binding.objectId)!; remap(binding.expression); return binding;
+    binding.id = fresh(); binding.objectId = objectIds.get(binding.objectId)!; remap(binding.expression);
+    if (binding.plate) plateExpressions(binding.plate).forEach(remap);
+    return binding;
   });
   visitEngineeringExpressions(imported, remap);
   return { version: 1 as const, parametersById: { ...target.engineering?.parametersById, ...parametersById },
