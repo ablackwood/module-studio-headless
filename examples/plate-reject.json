@@ -1,0 +1,38 @@
+[
+  {
+    "tool": "open_project_file",
+    "args": {
+      "filePath": "output/plate.moduleproj"
+    }
+  },
+  {
+    "tool": "list_objects",
+    "args": {
+      "kind": "mesh"
+    }
+  },
+  {
+    "tool": "inspect_part_parameters",
+    "args": {
+      "objectId": {
+        "$from": "1.result.0.id"
+      }
+    }
+  },
+  {
+    "tool": "update_part_parameters",
+    "args": {
+      "objectId": {
+        "$from": "2.result.objectId"
+      },
+      "expectedRevision": {
+        "$from": "2.revision"
+      },
+      "set": {
+        "pitch": "110 mm",
+        "thickness": "6 mm"
+      },
+      "dryRun": false
+    }
+  }
+]

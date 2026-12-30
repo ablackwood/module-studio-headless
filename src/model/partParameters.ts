@@ -65,6 +65,7 @@ export function inspectPart(project: Project, objectId: string) {
       ...new Set(boundTargets.map((t) => t.split('/')[0]).filter((id) => Object.hasOwn(project.objectsById, id))),
     ];
     if (p.ownerId !== owner && !affectedObjectIds.includes(objectId)) return [];
+    if (object.kind === 'mesh' && affectedObjectIds.length && !affectedObjectIds.includes(objectId)) return [];
     const shared = !p.ownerId || p.ownerId !== owner || foreign.has(p.id) || affectedObjectIds.length > 1;
     return [
       {

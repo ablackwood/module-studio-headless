@@ -101,3 +101,29 @@ references, which are different from references inside `run_script`:
 
 Check the exit status and JSON `ok` before reporting success. A failed step
 stops the job but does not remove earlier files.
+
+## Editable plates in local CLI and MCP
+
+From the repository root, use a fresh working directory for generated files
+or change the example output paths consistently. The second and third jobs
+each reopen the original project in a new process.
+
+```sh
+node bin/studio.mjs run examples/plate-create.json
+node bin/studio.mjs run examples/plate-edit.json
+node bin/studio.mjs run examples/plate-reject.json
+```
+
+The last job intentionally exits with code 1 and `HOLE_OUTSIDE_PLATE`.
+Use `create_parametric_part` with a version 1 spec, literal inputs with units,
+optional derived expressions and one plate followed by at most 32 through-holes.
+Use `inspect_part_parameters` on the body to get its local names and revision.
+Send only changed inputs to `update_part_parameters`, for example
+`"set": {"pitch":"72 mm","thickness":"0.25 in"}`. Both writes require
+`expectedRevision`. Use `dryRun: true` to preview the native rebuild.
+Recheck the revision before committing. Preview IDs are temporary.
+Derived and shared values are read-only. Never retry stale writes blindly.
+
+Lengths resolve to meters, angles to radians and STL coordinates to millimeters.
+Use absolute paths over MCP. Export the assembly root and save to a new
+`.moduleproj` to retain editability. These operations are local only.

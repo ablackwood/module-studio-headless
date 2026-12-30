@@ -7,6 +7,11 @@ import { registerHeadlessNodeKernels } from '../scripts/headless-kernels';
 import { decodeProject, encodeProject } from '../src/io/project';
 import { resolveEngineering } from '../src/model/engineering';
 import { sketchConstraintInput } from '../src/engineering/schema';
+import createJob from '../examples/plate-create.json';
+import { createPartInput } from '../src/engineering/partSpec';
+import { sketchArc } from '../src/cad/sketch';
+import { exportStl } from '../src/io/stlExport';
+import { StudioRuntime } from '../scripts/mcp-runtime';
 
 const length = (text: string, value = 0) => ({ text, dimension: 'length' as const, value, references: [] });
 async function fixture() {
@@ -56,15 +61,8 @@ it('round trips fixed arc centers, radius and bound extrusion depth', async () =
   const { api, objectId, definition, store } = await fixture();
   definition.parametersById.a.expression.text = '4 mm';
   const revision = store.getSnapshot().revision;
-  const start = performance.now();
   const result = await api.editEngineering(definition, revision);
-  const bytes = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
-  console.log({
-    calls: 1,
-    ms: performance.now() - start,
-    request: bytes({ definition, expectedRevision: revision }),
-    response: bytes(result),
-  });
+
   if (!result.ok) throw Error(result.error);
   expect(result.result.rebuiltBodies).toBe(1);
   const measured = await api.measureBody({ objectId });
@@ -101,10 +99,7 @@ it('merges two local inputs atomically, rejects invalid batches and supports und
   expect(store.getSnapshot().project).toEqual(before.project);
 }, 60000);
 
-import raw from './plate.json';
-import { createPartInput } from '../src/engineering/partSpec';
-import { sketchArc } from '../src/cad/sketch';
-const { spec } = createPartInput.parse({ spec: raw });
+const { spec } = createPartInput.parse({ spec: createJob[0].args.spec });
 function plateSession() {
   registerHeadlessNodeKernels();
   const store = new EditorStore(createProject());
@@ -192,8 +187,6 @@ it('accepts 32 independent through bores and rejects excess or malformed specs',
   if (!result.ok) throw Error(result.error);
 }, 90000);
 
-import { exportStl } from '../src/io/stlExport';
-import { StudioRuntime } from '../scripts/mcp-runtime';
 it('cancels in-flight creation and never publishes previews', async () => {
   const rt = new StudioRuntime();
   const before = await rt.getSessionStatus();
@@ -253,3 +246,65 @@ it('reopens two same-label plates, rejects broken bindings and commits only one 
     },
   });
 }, 90000);
+
+if (process.env.PARAM_BENCH)
+  it('compares paired warm engineering edits', async () => {
+    const { store, objectId, definition } = await fixture();
+    const original = store.getSnapshot().project;
+    definition.parametersById.a.expression.text = '4 mm';
+    const bytes = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
+    const runs = [];
+    for (let i = 0; i <= 5; i++) {
+      for (const mode of i % 2 ? ['full', 'partial'] : ['partial', 'full']) {
+        const api = new AgentSession(new EditorStore(original));
+        const args = mode === 'full' ? { definition } : { objectId, set: { stock: '4 mm' } };
+        const start = performance.now();
+        const response = await api.runOperation(mode === 'full' ? 'editEngineering' : 'updatePartParameters', args, 0);
+        const ms = performance.now() - start;
+        if (!response.ok) throw Error(response.error);
+        const rebuiltBodies = (response.result as { rebuiltBodies: number }).rebuiltBodies;
+        expect(rebuiltBodies).toBe(1);
+        const measured = await api.measureBody({ objectId });
+        if (!measured.ok) throw Error(measured.error);
+        expect((measured.result as { volume: number }).volume).toBeCloseTo(
+          (0.03 * 0.17 - 2 * Math.PI * 0.005 ** 2) * 0.007,
+          11,
+        );
+        if (i)
+          runs.push({
+            mode,
+            ms,
+            calls: 1,
+            rebuiltBodies,
+            request: bytes({ ...args, expectedRevision: 0 }),
+            response: bytes(response),
+          });
+      }
+    }
+    console.log('WARM_RUNS ' + JSON.stringify(runs));
+  }, 90000);
+
+it('protects shared legacy values and resolves replacement dependencies irrespective of order', async () => {
+  const { api, store, definition, objectId } = await fixture();
+  definition.parametersById.a.ownerId = null;
+  expect((await api.editEngineering(definition, 0)).ok).toBe(true);
+  expect(api.inspectPartParameters({ objectId })).toMatchObject({
+    result: {
+      parameters: expect.arrayContaining([expect.objectContaining({ name: 'stock', editable: false, shared: true })]),
+    },
+  });
+  expect(await api.updatePartParameters({ objectId, set: { stock: '2 mm' } }, 1)).toMatchObject({
+    code: 'NOT_EDITABLE',
+  });
+  const plate = await api.runAsync('createParametricPart', { spec }, store.getSnapshot().revision);
+  if (!plate.ok) throw Error(plate.error);
+  const id = plate.result.objectId;
+  for (const set of [
+    { thickness: 'bore + 1 mm', bore: '5 mm' },
+    { bore: '6 mm', thickness: 'bore + 1 mm' },
+  ]) {
+    const result = await api.runAsync('updatePartParameters', { objectId: id, set }, store.getSnapshot().revision);
+    if (!result.ok) throw Error(result.error);
+    expect(geometry(store, id).depth * 1000).toBeCloseTo(parseFloat(set.bore) + 1, 7);
+  }
+}, 60000);

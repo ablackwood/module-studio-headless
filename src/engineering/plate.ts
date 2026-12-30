@@ -45,7 +45,9 @@ export function plateSketch(p: PlateBinding, depth: number): CadSketch {
           throw new PartError(
             'HOLE_OUTSIDE_PLATE',
             path + '.' + axis,
-            limit > 0 ? 'Center must be strictly between ±' + 1000 * limit + ' mm.' : 'Bore does not fit the plate.',
+            limit > 0
+              ? 'Center must lie within ±' + Number((1000 * limit).toFixed(8)) + ' mm (exclusive).'
+              : 'Bore does not fit the plate.',
           );
       }
       for (const other of p.holes.slice(0, i))

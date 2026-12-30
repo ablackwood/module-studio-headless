@@ -1,4 +1,4 @@
-import { evaluateExpression, expressionNames, renameExpression } from './expression';
+import { evaluateExpression, expressionLimits, expressionNames, renameExpression } from './expression';
 import { PartError, literal, type PartSpec } from './partSpec';
 import type { EngineeringDefinition, EngineeringParameter, PlateBinding } from './types';
 import { parameterEnvironment, resolveEngineering } from '../model/engineering';
@@ -12,6 +12,10 @@ export function localExpression(text: string, names: Map<string, string>, path: 
 }
 export function compilePart(spec: PartSpec, original: EngineeringDefinition) {
   const entries = [...Object.entries(spec.inputs), ...Object.entries(spec.derived ?? {})];
+  if (entries.length + Object.keys(original.parametersById).length > expressionLimits.parameters)
+    throw new PartError('PARAMETER_LIMIT', 'inputs', 'Project limit is 128 parameters.');
+  if (original.bindings.length >= expressionLimits.bindings)
+    throw new PartError('BINDING_LIMIT', 'features', 'Project limit is 512 feature bindings.');
   const taken = new Set(Object.values(original.parametersById).map((p) => p.name)),
     names = new Map<string, string>();
   for (const [name] of entries) {
@@ -38,7 +42,14 @@ export function compilePart(spec: PartSpec, original: EngineeringDefinition) {
   }
   const resolved = resolveEngineering({ version: 1, parametersById, bindings: [] });
   const env = parameterEnvironment(resolved);
-  const read = (text: string, path: string) => evaluateExpression(localExpression(text, names, path), 'length', env);
+  const read = (text: string, path: string) => {
+    try {
+      return evaluateExpression(localExpression(text, names, path), 'length', env);
+    } catch (error) {
+      if (error instanceof PartError) throw error;
+      throw new PartError('INVALID_EXPRESSION', path, error instanceof Error ? error.message : String(error));
+    }
+  };
   const [base, ...holes] = spec.features;
   if (base.kind !== 'plate') throw new PartError('EXPECTED_PLATE', 'features[0]', 'First feature must be a plate.');
   const plate: PlateBinding = {

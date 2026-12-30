@@ -1,0 +1,88 @@
+[
+  {
+    "tool": "open_project_file",
+    "args": {
+      "filePath": "output/plate.moduleproj"
+    }
+  },
+  {
+    "tool": "list_objects",
+    "args": {
+      "kind": "mesh"
+    }
+  },
+  {
+    "tool": "inspect_part_parameters",
+    "args": {
+      "objectId": {
+        "$from": "1.result.0.id"
+      }
+    }
+  },
+  {
+    "tool": "update_part_parameters",
+    "args": {
+      "objectId": {
+        "$from": "2.result.objectId"
+      },
+      "expectedRevision": {
+        "$from": "2.revision"
+      },
+      "set": {
+        "pitch": "72 mm",
+        "thickness": "0.25 in"
+      },
+      "dryRun": true
+    }
+  },
+  {
+    "tool": "update_part_parameters",
+    "args": {
+      "objectId": {
+        "$from": "2.result.objectId"
+      },
+      "expectedRevision": {
+        "$from": "2.revision"
+      },
+      "set": {
+        "pitch": "72 mm",
+        "thickness": "0.25 in"
+      },
+      "dryRun": false
+    }
+  },
+  {
+    "tool": "measure_body",
+    "args": {
+      "objectId": {
+        "$from": "4.result.objectId"
+      }
+    }
+  },
+  {
+    "tool": "validate_scene",
+    "args": {}
+  },
+  {
+    "tool": "save_project_file",
+    "args": {
+      "filePath": "output/plate-edited.moduleproj"
+    }
+  },
+  {
+    "tool": "render_preview",
+    "args": {
+      "view": "sheet",
+      "outputPath": "output/plate.png"
+    }
+  },
+  {
+    "tool": "export_stl_file",
+    "args": {
+      "rootId": {
+        "$from": "1.result.0.parentId"
+      },
+      "outputPath": "output/plate.stl"
+    }
+  }
+]
