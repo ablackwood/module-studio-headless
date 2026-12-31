@@ -54,3 +54,22 @@ it('allows roller reuse with distinct widths and motion', () => {
   expect(model.joints.map((j) => j.keys[1].value)).toEqual([60, 60]);
   expect(model.parts[0].dimensions[1]).toBe(0.3);
 });
+const spacer = {
+  id: 'spacer',
+  description: 'Sample rectangular block',
+  defaults: { width: 0.3 },
+  nodes: [{ id: 'base', size: ['width', 0.1, '0.5*width'] as [string, number, string] }],
+};
+it('validates custom definitions before registration and reuses exported data in isolation', () => {
+  const a = createLibrary(),
+    b = createLibrary();
+  expect(() => a.register({ ...spacer, nodes: [{ id: 'bad', size: ['unknown', 1, 1] }] })).toThrow();
+  a.register(spacer);
+  expect(() => a.register(spacer)).toThrow();
+  expect(() => b.compile({ id: 'spacer' })).toThrow();
+  const copy = a.export('spacer');
+  b.register(copy);
+  copy.defaults.width = 3;
+  expect(b.compile({ id: 'spacer' }).parts[0].dimensions).toEqual([0.3, 0.1, 0.15]);
+  expect(a.compile({ id: 'spacer', args: { width: 0.8 } }).parts[0].dimensions).toEqual([0.8, 0.1, 0.4]);
+});

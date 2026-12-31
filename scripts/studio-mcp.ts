@@ -1,5 +1,5 @@
 import {createLibrary} from '../src/components/catalog';
-import {request as componentRequest,imports} from '../src/components/registry';
+import {request as componentRequest,imports,manifest} from '../src/components/registry';
 import {recipeSchema,editRecipe,inspectRecipe,listRecipeEdges} from '../src/engineering/recipe';
 import {plateInput,plateSpec} from '../src/engineering/compact';
 import { procedural } from '../src/agent/procedural';
@@ -434,6 +434,18 @@ export function createStudioMcpServer(
   }));
 
   const library=createLibrary();
+  function componentReply(run:()=>unknown):CallToolResult {
+    try { return {content:[{type:'text',text:JSON.stringify(run())}]}; }
+    catch(e){return {isError:true,content:[{type:'text',text:JSON.stringify({ok:false,code:'COMPONENT_ERROR',error:e instanceof Error?e.message:String(e)})}]};}
+  }
+  tool('register_component',{
+    description:'Register a data-only procedural component for this session. Keep the manifest for reuse.',
+    inputSchema:{definition:manifest},annotations:edit
+  },async ({definition})=>componentReply(()=>library.register(definition)));
+  tool('export_component',{
+    description:'Return a portable custom component definition for registration in another session.',
+    inputSchema:{id:componentRequest.shape.id},annotations:readOnly
+  },async ({id})=>componentReply(()=>library.export(id)));
   tool('create_component',{
     description:'Build one editable library component by id. Meters and degrees. dryRun checks dimensions without changing the scene.',
     inputSchema:{...componentRequest.shape,expectedRevision:revision,parentId:objectId.optional(),duration:z.number().min(.1).max(120).default(4),dryRun:z.boolean().optional()},annotations:edit

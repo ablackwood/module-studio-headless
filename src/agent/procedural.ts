@@ -72,7 +72,7 @@ const joint = z.strictObject({
 });
 const group = z.strictObject({ ...common, group: z.literal(true) });
 const nodeSchema = z.union([part, instance, joint, group]);
-const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(nodeSchema).min(1).max(184) });
+export const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(nodeSchema).min(1).max(184) });
 export const procedural = z.strictObject({
   seed: z.number().int().min(0).max(4294967295).optional(),
   components: z

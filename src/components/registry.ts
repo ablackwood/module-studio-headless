@@ -1,9 +1,16 @@
 import { z } from 'zod';
-import { compileProcedural, procedural, type Node } from '../agent/procedural';
+import { compileProcedural, component, procedural, type Node } from '../agent/procedural';
 export const name = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/);
 const params = z.record(name, z.number().finite());
 export const request = z.strictObject({ id: name, args: params.optional() });
 export const imports = z.record(name, request).refine((m) => Object.keys(m).length <= 32, 'At most 32 imports');
+export const manifest = z.strictObject({
+  id: name,
+  description: z.string().trim().min(1).max(160),
+  defaults: z.record(name, z.number().positive().finite()),
+  nodes: component.shape.nodes,
+});
+type Manifest = z.infer<typeof manifest>;
 export type Spec = z.infer<typeof request>;
 export interface Entry {
   id: string;
@@ -14,6 +21,29 @@ export interface Entry {
 }
 export class ComponentLibrary {
   private entries = new Map<string, Entry>();
+  private definitions = new Map<string, Manifest>();
+  register(data: Manifest) {
+    const def = manifest.parse(data);
+    if (this.entries.has(def.id)) throw Error('Duplicate component: ' + def.id);
+    if (this.definitions.size >= 128) throw Error('Session library full');
+    if (def.nodes.some((n) => 'use' in n)) throw Error('Undeclared dependency');
+    const unit = { inputs: def.defaults, nodes: def.nodes };
+    compileProcedural({ name: def.id, components: { unit }, nodes: [{ id: 'unit', use: 'unit' }] });
+    this.definitions.set(def.id, def);
+    this.entries.set(def.id, {
+      id: def.id,
+      description: def.description,
+      defaults: def.defaults,
+      family: 'custom',
+      build: () => def.nodes,
+    });
+    return { id: def.id };
+  }
+  export(id: string) {
+    const def = this.definitions.get(id);
+    if (!def) throw Error('Unknown custom component: ' + id);
+    return structuredClone(def);
+  }
   constructor(entries: Entry[]) {
     for (const e of entries) {
       if (this.entries.has(e.id)) throw Error('Duplicate component: ' + e.id);
@@ -27,11 +57,12 @@ export class ComponentLibrary {
       if (!Object.hasOwn(entry.defaults, k)) throw Error('Unknown dimension: ' + k);
       if (!Number.isFinite(v) || v <= 0) throw Error('Expected positive dimension: ' + k);
     }
-    return { nodes: entry.build({ ...entry.defaults, ...spec.args }) };
+    const args = { ...entry.defaults, ...spec.args };
+    return { nodes: entry.build(args), ...(this.definitions.has(spec.id) ? { inputs: args } : {}) };
   }
   compile(spec: Spec) {
     const unit = this.resolve(request.parse(spec));
-    if (unit.nodes.some((n) => n.id === '$'))
+    if (unit.inputs || unit.nodes.some((n) => n.id === '$'))
       return compileProcedural({ name: spec.id, components: { unit }, nodes: [{ id: 'unit', use: 'unit' }] });
     return compileProcedural({ name: spec.id, ...unit });
   }
