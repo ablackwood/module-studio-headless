@@ -57,10 +57,18 @@ const part = z.strictObject({
     .optional(),
   metalness: scalar.optional(),
 });
+const componentName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/);
+const instance = z.strictObject({ ...common, use: componentName, args: variables.optional() });
+const nodeSchema = z.union([part, instance]);
+const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(part).min(1).max(96) });
 export const procedural = z.strictObject({
+  components: z
+    .record(componentName, component)
+    .refine((v) => Object.keys(v).length <= 32, 'At most 32 definitions')
+    .optional(),
   name: z.string().min(1).max(80),
   vars: variables.optional(),
-  nodes: z.array(part).min(1).max(184),
+  nodes: z.array(nodeSchema).min(1).max(184),
 });
 type Scope = Map<string, number>;
 type Scalar = z.infer<typeof scalar>;
@@ -97,12 +105,12 @@ function scope(defs: Record<string, Scalar>, base: Scope = new Map()) {
   return env;
 }
 
-type Node = z.infer<typeof part>;
+type Node = z.infer<typeof nodeSchema>;
 function count(n: number, max = 184) {
   if (!Number.isSafeInteger(n) || n < 1 || n > max) throw Error('Count must be an integer from 1 to ' + max);
   return n;
 }
-function finish(color: Node['color'], env: Scope) {
+function finish(color: z.infer<typeof part>['color'], env: Scope) {
   if (typeof color !== 'object') return color;
   const i = value(color.index, env),
     n = color.palette.length;
@@ -205,37 +213,79 @@ function enabled(condition: Node['when'], env: Scope) {
   return { '<': a < b, '<=': a <= b, '==': a === b, '!=': a !== b, '>=': a >= b, '>': a > b }[op];
 }
 
+type Part = Assembly['parts'][number];
+type Flat = Part;
+function localName(prefix: string, id: string) {
+  return id === '$' ? prefix : prefix + id;
+}
+function place(item: Flat, prefix: string, offset: Triple, parent?: string): Flat {
+  return {
+    ...item,
+    id: localName(prefix, item.id),
+    parent: item.parent ? localName(prefix, item.parent) : parent,
+    position: item.parent ? item.position : add(item.position, offset),
+  };
+}
+function reflected(item: Flat, axis: Axis, plane: number): Flat {
+  return {
+    ...item,
+    position: reflectPoint(item.position, axis, item.parent ? 0 : plane),
+    rotation: reflectRotation(item.rotation, axis),
+  };
+}
+
 // Expand into the same validated assembly format used by hand-authored jobs.
 export function compileProcedural(input: unknown): Assembly {
   const spec = procedural.parse(input);
   const base = scope(spec.vars ?? {});
-  const output: Assembly = { kind: 'custom', name: spec.name, parts: [], joints: [] };
-  for (const node of spec.nodes)
-    for (const spot of placements(node, base)) {
-      if (!enabled(node.when, spot.env)) continue;
-      if (output.parts.length >= 96) throw Error('At most 96 parts');
-      const env = spot.env;
-      const position = add(vector(node.at, env), spot.offset);
-      output.parts.push({
-        id: node.id + spot.suffix,
-        parent: node.parent,
-        shape: node.shape ?? 'box',
-        dimensions: vector(node.size, env),
-        position,
-        color: finish(node.color, env),
-        rotation: node.rot ? vector(node.rot, env) : undefined,
-        metalness: node.metalness === undefined ? undefined : value(node.metalness, env),
-      });
-      if (node.mirror) {
-        const { axis, plane, id } = node.mirror;
-        const part = output.parts.at(-1)!;
-        output.parts.push({
-          ...part,
-          id: (id ?? node.id + 'Mirror') + spot.suffix,
-          position: reflectPoint(position, axis, value(plane ?? 0, env)),
-          rotation: reflectRotation(part.rotation, axis),
-        });
+  const definitions = spec.components ?? {};
+  let remaining = 1024;
+  function expand(nodes: Node[], outer: Scope): Flat[] {
+    const out: Flat[] = [];
+    for (const node of nodes)
+      for (const spot of placements(node, outer)) {
+        if (--remaining < 0) throw Error('Expansion limit of 1024 placements exceeded');
+        const env = spot.env;
+        if (!enabled(node.when, env)) continue;
+        const offset = add(vector(node.at, env), spot.offset);
+        let items: Flat[];
+        if ('use' in node) {
+          if (!Object.hasOwn(definitions, node.use)) throw Error('Unknown component: ' + node.use);
+          const def = definitions[node.use],
+            inputs = { ...def.inputs };
+          for (const [key, v] of Object.entries(node.args ?? {})) {
+            if (!Object.hasOwn(inputs, key)) throw Error('Undeclared input: ' + key);
+            inputs[key] = value(v, env);
+          }
+          items = expand(def.nodes, scope(inputs, base));
+          if (!items.length) throw Error('Empty component: ' + node.use);
+        } else {
+          items = [
+            {
+              id: '$',
+              shape: node.shape ?? 'box',
+              dimensions: vector(node.size, env),
+              position: [0, 0, 0],
+              color: finish(node.color, env),
+              rotation: node.rot ? vector(node.rot, env) : undefined,
+              metalness: node.metalness === undefined ? undefined : value(node.metalness, env),
+            },
+          ];
+        }
+        for (const item of items) {
+          out.push(place(item, node.id + spot.suffix, offset, node.parent));
+          if (node.mirror) {
+            const { axis, plane, id } = node.mirror;
+            const copy = reflected(item, axis, value(plane ?? 0, env));
+            out.push(
+              place(copy, (id ?? node.id + 'Mirror') + spot.suffix, reflectPoint(offset, axis), node.parent),
+            );
+          }
+          if (out.length > 184) throw Error('At most 184 nodes');
+        }
       }
-    }
-  return customAssembly.parse(output);
+    return out;
+  }
+  const parts = expand(spec.nodes, base);
+  return customAssembly.parse({ kind: 'custom', name: spec.name, parts, joints: [] });
 }

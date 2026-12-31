@@ -88,3 +88,29 @@ it('bounds index loops, evaluates conditions before geometry and preserves skipp
   expect(() => build([{ ...node, loop: { count: 50000 } }])).toThrow(/Count/);
   expect(() => build([node], { vars: { k: 1 } })).toThrow(/already bound/);
 });
+
+it('builds reusable components with scoped arguments, offsets and independent names', () => {
+  const components = {
+    pin: {
+      inputs: { diameter: 0.1 },
+      nodes: [{ id: 'shaft', shape: 'cylinder', size: ['diameter', 0.5, 'diameter'], at: [0, 1, 0.1] }],
+    },
+  };
+  const instance = {
+    id: 'side',
+    use: 'pin',
+    args: { diameter: '(i+1)*.2' },
+    grid: { count: 2, step: [1, 0, 0] },
+    mirror: { axis: 'z', id: 'opposite' },
+  };
+  const result = build([instance], { components });
+  expect(result.parts).toHaveLength(4);
+  expect(result.parts[3]).toMatchObject({
+    id: 'opposite1shaft',
+    dimensions: [0.4, 0.5, 0.4],
+    position: [1, 1, -0.1],
+  });
+  expect(() => build([{ ...instance, args: { bad: 3 } }], { components })).toThrow(/Undeclared/);
+  expect(() => build([instance])).toThrow(/Unknown component/);
+  expect(() => build([instance, instance], { components })).toThrow(/Duplicate/);
+});
