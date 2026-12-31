@@ -1,3 +1,4 @@
+import { receipt } from './agent-receipt';
 import { changes } from './agent-changes';
 import { shortName, sessionInput, checkpoint, reopen } from './agent-session';
 import type { StudioRuntime } from './mcp-runtime';
@@ -15,10 +16,16 @@ type Operation = {
 const args = z.record(z.string(), z.unknown());
 const callShape = { tool: z.string().min(1), args: args.optional(), full: z.boolean().optional() };
 const batchInput = z.strictObject({
-  mode: z.enum(['atomic', 'sequence']),
+  mode: z.enum(['atomic', 'sequence', 'receipt']),
   expectedRevision: z.number().int().nonnegative().optional(),
   steps: z
-    .array(z.union([z.strictObject(callShape), z.strictObject({ operation: z.string(), args })]))
+    .array(
+      z.union([
+        z.tuple([callShape.tool, args]),
+        z.strictObject(callShape),
+        z.strictObject({ operation: z.string(), args }),
+      ]),
+    )
     .min(1)
     .max(64),
 });
@@ -102,7 +109,8 @@ export class AgentGateway {
     const parsed = await op.schema.safeParseAsync(resolved);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      if (input.full) return json({ ok: false, code: 'INVALID_ARGUMENTS', issues: parsed.error.issues }, true);
+      if (input.full)
+        return json({ ok: false, code: 'INVALID_ARGUMENTS', issues: parsed.error.issues }, true);
       return json(
         {
           ok: false,
@@ -161,7 +169,7 @@ export class AgentGateway {
       'studio_batch',
       {
         description:
-          'atomic: expectedRevision plus synchronous batchable {operation,args} steps with {$result:0}, one undo. sequence: {tool,args,full?} steps with {"$from":"0.result.id"}. Stops at first failure, earlier effects including files remain. Keep expectedRevision on individual writes.',
+          'atomic: expectedRevision plus synchronous batchable {operation,args} steps with {$result:0}, one undo. sequence: {tool,args,full?} steps with {"$from":"0.result.id"}. Stops at first failure, earlier effects including files remain. Keep expectedRevision on individual writes. receipt: sequence with short results. Accepts [tool,args] pairs. Use full:true on object steps for all fields.',
         annotations: { readOnlyHint: false, destructiveHint: true },
         inputSchema: batchInput,
       },
@@ -171,18 +179,34 @@ export class AgentGateway {
             return fail('INVALID_BATCH', 'Supply expectedRevision and operation steps.');
           return this.run({ tool: 'run_script', args: { steps, expectedRevision } }, signal);
         }
-        if (expectedRevision !== undefined || steps.some((s) => !('tool' in s)))
+        const calls = steps.map((s) =>
+          Array.isArray(s) && mode === 'receipt' ? { tool: s[0], args: s[1], full: false } : s,
+        );
+        if (expectedRevision !== undefined || calls.some((s) => !('tool' in s)))
           return fail('INVALID_BATCH', 'Use tool steps and per-step revisions.');
         const results: unknown[] = [];
         const media: CallToolResult['content'] = [];
-        for (const step of steps) {
+        const report = () =>
+          mode === 'receipt'
+            ? {
+                revision: this.current().revision,
+                results: results.map((row, i) => {
+                  const step = calls[i];
+                  return 'tool' in step && !step.full ? receipt(step.tool, row) : row;
+                }),
+              }
+            : { results };
+        for (const step of calls) {
           if (!('tool' in step)) return fail('INVALID_BATCH', 'Use tool steps.');
           let reply;
           try {
             const resolved = substitute(step.args ?? {}, results) as Record<string, unknown>;
             reply = await this.run({ ...step, args: resolved }, signal);
           } catch (e) {
-            reply = fail(signal.aborted ? 'CANCELLED' : 'STEP_FAILED', e instanceof Error ? e.message : String(e));
+            reply = fail(
+              signal.aborted ? 'CANCELLED' : 'STEP_FAILED',
+              e instanceof Error ? e.message : String(e),
+            );
           }
           const [first, ...rest] = reply.content;
           media.push(...rest);
@@ -198,7 +222,7 @@ export class AgentGateway {
                 ok: false,
                 code: record?.code ?? 'STEP_FAILED',
                 failedStep: results.length,
-                results,
+                ...report(),
                 failure: record,
               },
               true,
@@ -208,7 +232,7 @@ export class AgentGateway {
           }
           results.push(record);
         }
-        const response = json({ ok: true, results });
+        const response = json({ ok: true, ...report() });
         response.content.push(...media);
         return response;
       },
@@ -244,7 +268,10 @@ export class AgentGateway {
             result: { projectId: now.project.id, aliases: [...this.aliases.keys()] },
           });
         } catch (e) {
-          return fail(signal.aborted ? 'CANCELLED' : 'SESSION_FAILED', e instanceof Error ? e.message : String(e));
+          return fail(
+            signal.aborted ? 'CANCELLED' : 'SESSION_FAILED',
+            e instanceof Error ? e.message : String(e),
+          );
         }
       },
     );
