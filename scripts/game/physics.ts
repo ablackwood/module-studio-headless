@@ -67,3 +67,32 @@ export function footprint(meshes: Part[]) {
     outline: hull(outline),
   };
 }
+import { z } from 'zod';
+const vector = z.tuple([z.number(), z.number(), z.number()]);
+export const socket = z
+  .object({
+    role: z.string().min(1),
+    part: z.string().min(1),
+    point: vector.optional(),
+    direction: vector.optional(),
+  })
+  .strict();
+export function sockets(meshes: Part[], spec: z.infer<typeof socket>[]) {
+  return spec.map(({ role, part, point, direction }) => {
+    const m = meshes.find((p) => p.name === part);
+    if (!m) throw Error('Unknown socket part ' + part);
+    m.updateWorldMatrix(true, false);
+    m.geometry.computeBoundingBox();
+    const local = point ? new Vector3(...point) : m.geometry.boundingBox!.getCenter(new Vector3());
+    const axis = direction ? new Vector3(...direction) : new Vector3(0, 1, 0);
+    if (!axis.length()) throw Error('Missing socket axis');
+    return {
+      part,
+      role,
+      local: local.toArray(),
+      direction: axis.normalize().toArray(),
+      position: local.applyMatrix4(m.matrixWorld).toArray(),
+      worldDirection: axis.transformDirection(m.matrixWorld).toArray(),
+    };
+  });
+}
