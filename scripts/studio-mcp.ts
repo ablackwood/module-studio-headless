@@ -1,3 +1,4 @@
+import {clearance,checkOptions} from '../src/assembly/clearance';
 import {createLibrary} from '../src/components/catalog';
 import {request as componentRequest,imports,manifest,searchInput} from '../src/components/registry';
 import {recipeSchema,editRecipe,inspectRecipe,listRecipeEdges} from '../src/engineering/recipe';
@@ -434,6 +435,10 @@ export function createStudioMcpServer(
   }));
 
   const library=createLibrary();
+  tool('inspect_assembly_clearance',{
+    description:'Check procedural part pairs at normalized poses. Box overlaps are confirmed, other bounds conflicts are possible. No scene changes.',
+    inputSchema:{recipe:procedural,library:imports.optional(),checks:checkOptions.optional()},annotations:readOnly
+  },async ({recipe,library:definitions,checks})=>componentReply(()=>clearance(library.assembly(recipe,definitions),checks)));
   tool('search_components',{
     description:'Find components by keyword or family. Exact id or detail returns default dimensions. Page using next as offset.',
     inputSchema:searchInput.shape,annotations:readOnly

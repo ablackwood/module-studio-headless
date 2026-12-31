@@ -60,3 +60,25 @@ it('distributes symmetrically by span or clear gap, including singletons', () =>
   expect(spread(1, 3)).toEqual([0]);
   expect(() => spread(2, { gap: -1 })).toThrow();
 });
+import { clearance } from '../src/assembly/clearance';
+it('checks motion, bounds uncertainty, exclusions and contact', () => {
+  const model = compileProcedural({
+    name: 'slider',
+    nodes: [
+      { id: 'travel', axis: [1, 0, 0], motion: 'translate', keys: [0, 2, 0] },
+      { id: 'shoe', size: [1, 1, 1], parent: 'travel' },
+      { id: 'stop', at: [2, 0, 0], size: [1, 1, 1] },
+    ],
+  });
+  expect(clearance(model, { poses: [0, 0.25, 0.5, 1] })).toMatchObject({
+    checked: 4,
+    total: 1,
+    interferences: 1,
+    issues: [{ time: 0.5 }],
+  });
+  expect(clearance(model, { minimum: 1.1 }).total).toBe(1);
+  expect(clearance(model, { poses: [0.5], exclude: [['stop', 'shoe']] }).total).toBe(0);
+  model.parts[0].shape = 'cylinder';
+  expect(clearance(model, { poses: [0.5] }).issues[0].kind).toBe('possible');
+  expect(() => clearance(model, { pairs: [['missing', 'shoe']] })).toThrow();
+});
