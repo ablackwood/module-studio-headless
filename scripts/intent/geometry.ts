@@ -21,19 +21,22 @@ export function beam(
 }
 import type { Machine } from './schema';
 export function* instances(m: Machine) {
-  for (const block of m.blocks) {
-    for (const side of block.pair ? [-1, 1] : [1]) {
-      const name = (s: string) =>
-        block.pair
-          ? s.includes('_side')
-            ? s.replace('_side', side === 1 ? '1' : '0')
-            : s + (side === 1 ? '1' : '0')
-          : s;
-      const xyz = ([x, y, z]: number[]) => [x, y, z * side];
-      for (const item of block.items) {
-        if (block.pair && 'joint' in item) throw Error('Declare separate joint frames before paired parts');
-        yield { item, side, parent: block.parent, name, xyz };
+  for (let i = 0; i < m.blocks.length;) {
+    const group = [m.blocks[i++]];
+    if (group[0].pair) while (m.blocks[i]?.pair) group.push(m.blocks[i++]);
+    for (const side of group[0].pair ? [-1, 1] : [1])
+      for (const block of group) {
+        const name = (s: string) =>
+          block.pair
+            ? s.includes('_side')
+              ? s.replace('_side', side === 1 ? '1' : '0')
+              : s + (side === 1 ? '1' : '0')
+            : s;
+        const xyz = ([x, y, z]: number[]) => [x, y, z * side];
+        for (const item of block.items) {
+          if (block.pair && 'joint' in item) throw Error('Declare separate joint frames before paired parts');
+          yield { item, side, parent: block.parent, name, xyz };
+        }
       }
-    }
   }
 }
