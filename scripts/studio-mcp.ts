@@ -36,7 +36,7 @@ export function createStudioMcpServer(
   const { request } = runtime;
   const server = new McpServer({ name: pkg.name, version: pkg.version });
   const requestSignals = new AsyncLocalStorage<AbortSignal>();
-  const gateway = new AgentGateway();
+  const gateway = new AgentGateway(runtime);
   const tool = <T extends z.ZodRawShape>(name: string, config: {
     description: string; inputSchema: T; annotations?: ToolAnnotations;
   }, callback: (args: z.output<z.ZodObject<T>>) => Promise<CallToolResult>) => {

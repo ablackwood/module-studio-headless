@@ -55,3 +55,23 @@ it('exposes a small catalog with exact schema lookup and validates before invoki
     await client.close();
   }
 });
+
+it('binds real objects atomically, resolves ID slots and clears aliases on replacement', async () => {
+  const { client, invoke, call } = await agent();
+  try {
+    const { revision } = await call('new_project', { template: 'example', expectedRevision: 0 });
+    const {
+      result: [{ id }],
+    } = await call('list_objects');
+    const bind = (set: Record<string, string>) => invoke('studio_alias', { expectedRevision: revision, set });
+    expect((await bind({ arm: id, bogus: 'missing' })).ok).toBe(false);
+    expect((await invoke('studio_alias', {})).result).toEqual({});
+    expect((await bind({ arm: id })).ok).toBe(true);
+    const ref = { id: { $alias: 'arm' } };
+    expect((await call('get_object', ref)).result.id).toBe(id);
+    await call('new_project', { expectedRevision: revision });
+    expect((await call('get_object', ref)).code).toBe('UNKNOWN_ALIAS');
+  } finally {
+    await client.close();
+  }
+});

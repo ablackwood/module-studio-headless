@@ -1,3 +1,4 @@
+import type { StudioRuntime } from './mcp-runtime';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
@@ -9,6 +10,7 @@ type Operation = {
   schema: z.ZodObject;
   call: (args: Record<string, unknown>, signal: AbortSignal) => Promise<CallToolResult>;
 };
+const shortName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
 const args = z.record(z.string(), z.unknown());
 const callShape = { tool: z.string().min(1), args: args.optional(), full: z.boolean().optional() };
 function json(data: unknown, isError = false): CallToolResult {
@@ -21,17 +23,78 @@ function fail(code: string, error: string) {
 export class AgentGateway {
   readonly operations = new Map<string, Operation>();
 
+  constructor(private readonly runtime: StudioRuntime) {}
+  private generation = -1;
+  private aliases = new Map<string, string>();
+
+  private current() {
+    const snap = this.runtime.agentSnapshot();
+    if (snap.generation !== this.generation) {
+      this.aliases.clear();
+      this.generation = snap.generation;
+    }
+    for (const [key, id] of this.aliases) {
+      if (!Object.hasOwn(snap.project.objectsById, id)) this.aliases.delete(key);
+    }
+    return snap;
+  }
+
+  private resolve(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map((v) => this.resolve(v));
+    if (value === null || typeof value !== 'object') return value;
+    if ('$alias' in value) {
+      const id = typeof value.$alias === 'string' && this.aliases.get(value.$alias);
+      if (!id || Object.keys(value).length !== 1) throw Error('Expected a bound {$alias: name} reference.');
+      return id;
+    }
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, this.resolve(v)]));
+  }
+
   private async run(input: z.infer<z.ZodObject<typeof callShape>>, signal: AbortSignal) {
     const op = this.operations.get(input.tool);
     if (!op) return fail('UNKNOWN_TOOL', input.tool);
     signal.throwIfAborted();
-    const parsed = await op.schema.safeParseAsync(input.args ?? {});
+    this.current();
+    let resolved;
+    try {
+      resolved = this.resolve(input.args ?? {});
+    } catch {
+      return fail('UNKNOWN_ALIAS', 'Use studio_alias to list or bind object aliases.');
+    }
+    const parsed = await op.schema.safeParseAsync(resolved);
     if (!parsed.success) return fail('INVALID_ARGUMENTS', parsed.error.message);
     const reply = await op.call(parsed.data, signal);
     return input.full ? reply : compactReply(input.tool, reply);
   }
 
   register(server: McpServer) {
+    server.registerTool(
+      'studio_alias',
+      {
+        description:
+          'List current object aliases or bind names to object IDs at expectedRevision. Use null to unbind. Pass {"$alias":"arm"} in any argument instead of its ID.',
+        inputSchema: z.strictObject({
+          set: z.record(shortName, z.string().min(1).nullable()).optional(),
+          expectedRevision: z.number().int().nonnegative().optional(),
+        }),
+      },
+      async ({ set, expectedRevision }) => {
+        const { project, revision } = this.current();
+        if (set) {
+          if (expectedRevision !== revision)
+            return fail('REVISION_CONFLICT', 'Read studio_session_status before binding.');
+          const draft = new Map(this.aliases);
+          for (const [key, id] of Object.entries(set)) {
+            if (id === null) draft.delete(key);
+            else if (!Object.hasOwn(project.objectsById, id)) return fail('UNKNOWN_OBJECT', id);
+            else draft.set(key, id);
+          }
+          if (draft.size > 256) return fail('ALIAS_LIMIT', 'Limit 256 aliases per project.');
+          this.aliases = draft;
+        }
+        return json({ ok: true, revision, result: Object.fromEntries(this.aliases) });
+      },
+    );
     server.registerTool(
       'studio_discover',
       {

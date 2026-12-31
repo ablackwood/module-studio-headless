@@ -80,6 +80,12 @@ export class StudioRuntime {
     return { revision: result.revision, activeMode: 'headless' as const };
   }
 
+  /** Immutable, structurally shared snapshot. Generation changes on project replacement. */
+  agentSnapshot() {
+    const { project, revision } = this.store.getSnapshot();
+    return { project, revision, generation: this.store.documentGeneration };
+  }
+
   async getSessionStatus() {
     const { project, revision } = this.store.getSnapshot();
     const objects = Object.values(project.objectsById);
