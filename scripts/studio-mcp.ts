@@ -1,3 +1,4 @@
+import {plateInput,plateSpec} from '../src/engineering/compact';
 import { compileProcedural, procedural } from '../src/agent/procedural';
 import { AgentGateway } from './agent-gateway';
 import { compactReply } from './agent-replies';
@@ -256,6 +257,7 @@ export function createStudioMcpServer(
   }, args => invoke('listObjects', args));
   tool('inspect_sketches', { description: 'Read portable completed sketches, declared representations/planes and explicit dependent features.',
     inputSchema: {}, annotations: readOnly }, () => invoke('inspectSketches', {}));
+  tool('create_plate',{description:'Editable plate. Named numeric inputs in mm or unit strings. Size [width,height,depth], holes [name,x,y,diameter].',inputSchema:{...plateInput.shape,expectedRevision:revision}},args=>invoke('createParametricPart',{spec:plateSpec(args),dryRun:args.dryRun,expectedRevision:args.expectedRevision}));
   tool('create_parametric_part',{description:'Create a version 1 plate and through-bores.',inputSchema:{...createPartInput.shape,expectedRevision:revision}},args=>invoke('createParametricPart',args));
   tool('inspect_part_parameters',{description:'Read local inputs, dependencies and affected bodies.',inputSchema:inspectPartInput.shape,annotations:readOnly},args=>invoke('inspectPartParameters',args));
   tool('update_part_parameters',{description:'Stage or commit one atomic parameter edit.',inputSchema:{...updatePartInput.shape,expectedRevision:revision}},args=>invoke('updatePartParameters',args));

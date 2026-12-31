@@ -107,6 +107,7 @@ export function compactReply(name: string, reply: CallToolResult): CallToolResul
     case 'create_mechanical_assembly':
       data.result = pick(r, 'rootId mechanismId actionName duration controlId warnings');
       break;
+    case 'create_plate':
     case 'create_parametric_part':
       data.result = pick(r, 'objectId exportRootId committed warnings');
       break;
