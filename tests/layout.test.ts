@@ -15,3 +15,13 @@ it('places named local attachment points with an offset', () => {
   expect(model.parts[1].position).toEqual([1, 0, 1.02]);
   expect(() => solve({ place: { wheel: 'axle.missing' } })).toThrow(/Unknown pin/);
 });
+it('aligns faces, edges and centers against rotated bounds', () => {
+  expect(solve({ place: { 'wheel.bottom-left': 'axle.top-right' } }).parts[1].position).toEqual([1.55, 0.55, 0]);
+  const result = compileProcedural({
+    name: 'test',
+    nodes: [{ ...nodes[0], rot: [90, 0, 0] }, nodes[1]],
+    layout: { place: { 'wheel.bottom': { to: 'axle.top', axes: 'y' } } },
+  });
+  expect(result.parts[1].position).toEqual([0, 1.5, 0]);
+  expect(solve({ place: { 'wheel.center': 'axle.center' } }).parts[1].position).toEqual([1, 0, 0]);
+});

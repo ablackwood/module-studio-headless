@@ -1,9 +1,17 @@
 import { z } from 'zod';
-import { Euler, Vector3 } from 'three';
+import { feature, partBox } from './bounds';
+import { Box3, Euler, Vector3 } from 'three';
 import { customAssembly } from '../agent/customAssembly';
 const ref = z.string().regex(/^[a-zA-Z][\w-]{0,39}(?:\.[a-zA-Z][\w-]{0,39})?$/);
 const vec = z.tuple([z.number(), z.number(), z.number()]);
-const target = z.strictObject({ to: ref, offset: vec.optional() });
+const target = z.strictObject({
+  to: ref,
+  axes: z
+    .string()
+    .regex(/^[xyz]{1,3}$/)
+    .optional(),
+  offset: vec.optional(),
+});
 export const layout = z.strictObject({
   pins: z.record(ref, vec).optional(),
   place: z.record(ref, z.union([ref, target])).optional(),
@@ -26,6 +34,14 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
     const p = new Vector3(...position(item));
     return item.parent ? p.add(origin(get(item.parent))) : p;
   }
+  function under(child: Item, parent: Item): boolean {
+    return child === parent || (!!child.parent && under(get(child.parent), parent));
+  }
+  function bounds(n: Item) {
+    const box = new Box3();
+    for (const part of model.parts) if (under(part, n)) box.union(partBox(part, origin(part)));
+    return box;
+  }
   const pins = new Map(Object.entries(plan.pins ?? {}));
   for (const key of pins.keys()) {
     if (!key.includes('.')) throw Error('Expected member.pin: ' + key);
@@ -37,7 +53,7 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
     const local = pins.get(key);
     const p = new Vector3();
     if (local) p.set(...local);
-    else if (label !== 'origin' && label !== 'center' && label !== 'hub') throw Error('Unknown pin: ' + key);
+    else if (label !== 'origin' && label !== 'hub') return feature(bounds(n), label);
     if ('rotation' in n && n.rotation)
       p.applyEuler(new Euler(...(n.rotation.map((d) => (d * Math.PI) / 180) as [number, number, number])));
     return p.add(origin(n));
@@ -48,6 +64,8 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
     const delta = anchor(rule.to)
       .sub(anchor(key))
       .add(new Vector3(...(rule.offset ?? [0, 0, 0])));
+    if (rule.axes)
+      for (const [i, axis] of [...'xyz'].entries()) if (!rule.axes.includes(axis)) delta.setComponent(i, 0);
     const next = xyz(new Vector3(...position(item)).add(delta));
     if ('pivot' in item) item.pivot = next;
     else item.position = next;
