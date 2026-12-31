@@ -55,3 +55,8 @@ it('clips transformed triangles and extracts the section contour', () => {
   expect(picture(profile, 'right', 128).length).toBeGreaterThan(100);
   expect(() => cut(scene, { axis: 'x', at: 8, side: 'positive' })).toThrow(/cross/);
 });
+import { compare } from '../src/visual/view';
+it('uses a common camera so resizing or translating cannot disappear', () => {
+  expect(compare(box(), box(), 'front', 96).changed).toBe(0);
+  expect(compare(box(), box('moved', 1), 'front', 96).changed).toBeGreaterThan(100);
+});

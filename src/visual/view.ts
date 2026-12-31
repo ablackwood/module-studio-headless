@@ -33,3 +33,18 @@ export function sheet(scene: Object3D, views = automatic(scene), size = 384, fil
     Math.min(2, views.length),
   );
 }
+export function compare(before: Object3D, after: Object3D, view: Angle, size = 384, fill = 0.86) {
+  const frame = new Box3().setFromObject(before, true).expandByObject(after, true);
+  const left = picture(before, view, size, frame, fill),
+    right = picture(after, view, size, frame, fill);
+  const a = PNG.sync.read(left),
+    b = PNG.sync.read(right);
+  let changed = 0;
+  for (let i = 0; i < a.data.length; i += 4) {
+    const different = [0, 1, 2].some((k) => Math.abs(a.data[i + k] - b.data[i + k]) > 3);
+    if (different) changed++;
+    const gray = Math.round(160 + b.data[i + 1] * 0.35);
+    b.data.set(different ? [244, 68, 46, 255] : [gray, gray, gray, 255], i);
+  }
+  return { png: grid([left, right, PNG.sync.write(b)], 3), changed };
+}
