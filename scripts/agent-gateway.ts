@@ -13,6 +13,37 @@ type Operation = {
 };
 const args = z.record(z.string(), z.unknown());
 const callShape = { tool: z.string().min(1), args: args.optional(), full: z.boolean().optional() };
+const batchInput = z.strictObject({
+  mode: z.enum(['atomic', 'sequence']),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  steps: z
+    .array(z.union([z.strictObject(callShape), z.strictObject({ operation: z.string(), args })]))
+    .min(1)
+    .max(64),
+});
+function substitute(value: unknown, results: unknown[]): unknown {
+  if (Array.isArray(value)) return value.map((v) => substitute(v, results));
+  if (!value || typeof value !== 'object') return value;
+  if ('$from' in value) {
+    if (typeof value.$from !== 'string' || Object.keys(value).length !== 1) throw Error('Invalid reference');
+    let item: unknown = results;
+    const path = value.$from.split('.');
+    if (!/^\d+$/.test(path[0])) throw Error('Expected a step number');
+    for (const k of path) {
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        !Object.hasOwn(item, k) ||
+        ['__proto__', 'constructor', 'prototype'].includes(k)
+      )
+        throw Error('Missing result ' + value.$from);
+      item = (item as Record<string, unknown>)[k];
+    }
+    return item;
+  }
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, results)]));
+}
+
 function json(data: unknown, isError = false): CallToolResult {
   return { isError, content: [{ type: 'text', text: JSON.stringify(data) }] };
 }
@@ -68,6 +99,63 @@ export class AgentGateway {
   }
 
   register(server: McpServer) {
+    server.registerTool(
+      'studio_batch',
+      {
+        description:
+          'atomic: expectedRevision plus synchronous batchable {operation,args} steps with {$result:0}, one undo. sequence: {tool,args,full?} steps with {"$from":"0.result.id"}. Stops at first failure, earlier effects including files remain. Keep expectedRevision on individual writes.',
+        annotations: { readOnlyHint: false, destructiveHint: true },
+        inputSchema: batchInput,
+      },
+      async ({ mode, steps, expectedRevision }, { signal }) => {
+        if (mode === 'atomic') {
+          if (expectedRevision === undefined || steps.some((s) => !('operation' in s)))
+            return fail('INVALID_BATCH', 'Supply expectedRevision and operation steps.');
+          return this.run({ tool: 'run_script', args: { steps, expectedRevision } }, signal);
+        }
+        if (expectedRevision !== undefined || steps.some((s) => !('tool' in s)))
+          return fail('INVALID_BATCH', 'Use tool steps and per-step revisions.');
+        const results: unknown[] = [];
+        const media: CallToolResult['content'] = [];
+        for (const step of steps) {
+          if (!('tool' in step)) return fail('INVALID_BATCH', 'Use tool steps.');
+          let reply;
+          try {
+            const resolved = substitute(step.args ?? {}, results) as Record<string, unknown>;
+            reply = await this.run({ ...step, args: resolved }, signal);
+          } catch (e) {
+            reply = fail(signal.aborted ? 'CANCELLED' : 'STEP_FAILED', e instanceof Error ? e.message : String(e));
+          }
+          const [first, ...rest] = reply.content;
+          media.push(...rest);
+          let record;
+          try {
+            record = first?.type === 'text' ? JSON.parse(first.text) : null;
+          } catch {
+            record = null;
+          }
+          if (!record || reply.isError || record.ok === false) {
+            const response = json(
+              {
+                ok: false,
+                code: record?.code ?? 'STEP_FAILED',
+                failedStep: results.length,
+                results,
+                failure: record,
+              },
+              true,
+            );
+            response.content.push(...media);
+            return response;
+          }
+          results.push(record);
+        }
+        const response = json({ ok: true, results });
+        response.content.push(...media);
+        return response;
+      },
+    );
+
     server.registerTool(
       'studio_session',
       {

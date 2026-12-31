@@ -18,8 +18,8 @@ await mkdir(out);
 const enc = getEncoding('o200k_base');
 const count = (x) => enc.encode(JSON.stringify(x), [], []).length;
 const profile = process.env.STUDIO_BENCH_PROFILE || 'classic';
-assert(['classic','compact','agent'].includes(profile));
-const agent = profile === 'agent';
+assert(['classic', 'compact', 'agent', 'batch'].includes(profile));
+const agent = profile === 'agent' || profile === 'batch';
 const report = {
   version: 1,
   engine: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
@@ -36,49 +36,106 @@ for (const name of cases) {
 
   try {
     await client.connect(
-      new StdioClientTransport({ command: process.execPath, args: [resolve('bin/mcp.mjs'), ...(profile === 'classic' ? [] : ['--' + profile])] }),
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [resolve('bin/mcp.mjs'), ...(profile === 'classic' ? [] : [agent ? '--agent' : '--compact'])],
+      }),
     );
     if (!report.catalog) {
       const { tools } = await client.listTools();
       report.catalog = { tools: tools.length, tokens: count(tools) };
     }
     const ready = performance.now();
-    for (const { tool, args = {}, expectError } of steps) {
-      const request = JSON.parse(JSON.stringify(args), (_, v) =>
-        v?.$from ? v.$from.split('.').reduce((a, k) => a[k], results) : v,
-      );
-      for (const k of ['filePath', 'outputPath']) if (request[k]) request[k] = resolve(out, request[k]);
-      const start = performance.now();
-      const reply = await client.callTool(agent ? {name:'studio_call', arguments:{tool,args:request}} : { name: tool, arguments: request }, undefined, { timeout: 120000 });
-      const ms = Math.round(performance.now() - start);
-      const images = reply.content.filter((b) => b.type === 'image').length;
-      assert.equal(reply.content.length, 1 + images);
-      assert.equal(reply.content[0].type, 'text');
-      const data = JSON.parse(reply.content[0].text);
-      if (expectError) {
-        assert(reply.isError);
-        assert.equal(data.code, expectError);
-      } else assert(!reply.isError && data.ok, tool + ' ' + reply.content[0].text.slice(0, 400));
-      results.push(data);
-      trace.push({
-        tool,
-        images,
-        request: count({ tool, args }),
-        response: count(
-          JSON.parse(
-            JSON.stringify(data, (_, v) => (typeof v === 'string' ? v.replaceAll(out, '<run>') : v)),
+    let calls = 0;
+    if (profile === 'batch') {
+      // The plate's intentional rejection terminates one sequence. Inspect afterwards.
+      const stop = steps.findIndex((s) => s.expectError);
+      const groups = stop < 0 ? [steps] : [steps.slice(0, stop + 1), steps.slice(stop + 1)];
+      for (const group of groups.filter((g) => g.length)) {
+        const offset = results.length;
+        const payload = { mode: 'sequence', steps: group.map(({ tool, args = {} }) => ({ tool, args })) };
+        const wire = JSON.parse(JSON.stringify(payload), (key, v) => {
+          if (v?.$from && offset) return v.$from.split('.').reduce((a, k) => a[k], results);
+          return v;
+        });
+        for (const step of wire.steps)
+          for (const key of ['filePath', 'outputPath'])
+            if (step.args[key]) step.args[key] = resolve(out, step.args[key]);
+        const start = performance.now();
+        const reply = await client.callTool({ name: 'studio_batch', arguments: wire }, undefined, {
+          timeout: 120000,
+        });
+        const data = JSON.parse(reply.content[0].text);
+        const expected = group.at(-1).expectError;
+        if (expected) {
+          assert(reply.isError);
+          assert.equal(data.code, expected);
+          assert.equal(data.failedStep, group.length - 1);
+        } else assert(data.ok && !reply.isError, JSON.stringify(data.failure));
+        const rows = expected ? [...data.results, data.failure] : data.results;
+        assert.equal(rows.length, group.length);
+        const images = reply.content.filter((b) => b.type === 'image').length;
+        assert.equal(reply.content.length, 1 + images);
+        const request = count({ tool: 'studio_batch', args: payload });
+        const response = count(
+          JSON.parse(JSON.stringify(data, (_, v) => (typeof v === 'string' ? v.replaceAll(out, '<run>') : v))),
+        );
+        const ms = Math.round(performance.now() - start);
+        // Preserve per-operation evidence. Attribute each transport cost once.
+        rows.forEach((row, i) => {
+          results.push(row);
+          trace.push({
+            tool: group[i].tool,
+            images: i ? 0 : images,
+            request: i ? 0 : request,
+            response: i ? 0 : response,
+            ms: i ? 0 : ms,
+            error: row.code,
+            batch: offset,
+          });
+        });
+        calls++;
+      }
+    } else
+      for (const { tool, args = {}, expectError } of steps) {
+        calls++;
+        const request = JSON.parse(JSON.stringify(args), (_, v) =>
+          v?.$from ? v.$from.split('.').reduce((a, k) => a[k], results) : v,
+        );
+        for (const k of ['filePath', 'outputPath']) if (request[k]) request[k] = resolve(out, request[k]);
+        const start = performance.now();
+        const reply = await client.callTool(
+          agent ? { name: 'studio_call', arguments: { tool, args: request } } : { name: tool, arguments: request },
+          undefined,
+          { timeout: 120000 },
+        );
+        const ms = Math.round(performance.now() - start);
+        const images = reply.content.filter((b) => b.type === 'image').length;
+        assert.equal(reply.content.length, 1 + images);
+        assert.equal(reply.content[0].type, 'text');
+        const data = JSON.parse(reply.content[0].text);
+        if (expectError) {
+          assert(reply.isError);
+          assert.equal(data.code, expectError);
+        } else assert(!reply.isError && data.ok, tool + ' ' + reply.content[0].text.slice(0, 400));
+        results.push(data);
+        trace.push({
+          tool,
+          images,
+          request: count({ tool, args }),
+          response: count(
+            JSON.parse(JSON.stringify(data, (_, v) => (typeof v === 'string' ? v.replaceAll(out, '<run>') : v))),
           ),
-        ),
-        ms,
-        error: data.code,
-      });
-    }
+          ms,
+          error: data.code,
+        });
+      }
     const ms = Math.round(performance.now() - ready);
     await save(name, { results, trace });
     const sum = (k) => trace.reduce((n, t) => n + t[k], 0);
     const row = {
       name,
-      calls: steps.length,
+      calls,
       images: sum('images'),
       request: sum('request'),
       response: sum('response'),

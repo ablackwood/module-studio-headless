@@ -108,3 +108,33 @@ it('resumes geometry and aliases on another server without clobbering files or s
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it('commits atomic scripts only on success and stops non-atomic sequences at a bad reference', async () => {
+  const { client, invoke, call } = await agent();
+  try {
+    const first = { operation: 'addContainer', args: { kind: 'module' } };
+    const atomic = (parentId: unknown) =>
+      invoke('studio_batch', {
+        mode: 'atomic',
+        expectedRevision: 0,
+        steps: [first, { operation: 'addPreset', args: { parentId, preset: 'box' } }],
+      });
+    expect((await atomic('missing')).ok).toBe(false);
+    expect((await call('studio_session_status')).revision).toBe(0);
+    expect((await atomic({ $result: 0 })).revision).toBe(1);
+    const seq = await invoke('studio_batch', {
+      mode: 'sequence',
+      steps: [
+        { tool: 'list_objects' },
+        { tool: 'get_object', args: { id: { $from: '0.result.0.id' } } },
+        { tool: 'get_object', args: { id: { $from: '0.constructor' } } },
+        { tool: 'new_project' },
+      ],
+    });
+    expect(seq.failedStep).toBe(2);
+    expect(seq.results[1].result.id).toBe(seq.results[0].result[0].id);
+    expect((await call('studio_session_status')).revision).toBe(1);
+  } finally {
+    await client.close();
+  }
+});
