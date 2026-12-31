@@ -34,3 +34,9 @@ it('keeps a tube hollow and scales structural repetitions', () => {
   expect(lib.compile({ id: 'stairs', args: { steps: 11 } }).parts).toHaveLength(13);
   expect(() => lib.compile({ id: 'channel', args: { thickness: 0.1 } })).toThrow();
 });
+it('rigs the moving eye and piston with the requested stroke', () => {
+  const model = lib.compile({ id: 'hydraulic-cylinder', args: { stroke: 0.3 } });
+  expect(model.joints[0].keys.map((k) => k.value)).toEqual([0, 0.3, 0]);
+  expect(model.parts.filter((p) => p.parent === 'slide')).toHaveLength(3);
+  expect(() => lib.compile({ id: 'hydraulic-cylinder', args: { stroke: 0.6 } })).toThrow();
+});
