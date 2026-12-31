@@ -1,3 +1,4 @@
+import { principal, direction } from '../rig/motion';
 import { arrange, layout } from '../assembly/layout';
 import { Euler, Matrix4 } from 'three';
 import { z } from 'zod';
@@ -74,8 +75,8 @@ const instance = z.strictObject({
 });
 const joint = z.strictObject({
   ...common,
-  axis: vec,
-  keys: z.array(scalar).min(2).max(32),
+  axis: z.union([vec, principal]),
+  keys: z.union([z.number(), z.array(scalar).min(2).max(32)]),
   times: z.array(scalar).min(2).max(32).optional(),
   motion: z.enum(['rotate', 'translate']).optional(),
 });
@@ -340,15 +341,16 @@ export function compileProcedural(input: unknown): Assembly {
           }
         } else if ('axis' in node) {
           const times = node.times;
-          if (times && times.length !== node.keys.length) throw Error('Supply one time per key');
+          const values = typeof node.keys === 'number' ? [0, node.keys, 0] : node.keys;
+          if (times && times.length !== values.length) throw Error('Supply one time per key');
           items = [
             {
               id: '$',
               pivot: [0, 0, 0],
               motion: node.motion ?? 'rotate',
-              axis: vector(node.axis, env),
-              keys: node.keys.map((v, i) => ({
-                at: times ? value(times[i], env) : i / (node.keys.length - 1),
+              axis: typeof node.axis === 'string' ? direction(node.axis) : vector(node.axis, env),
+              keys: values.map((v, i) => ({
+                at: times ? value(times[i], env) : i / (values.length - 1),
                 value: value(v, env),
               })),
             },
