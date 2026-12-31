@@ -100,6 +100,10 @@ export function compactReply(name: string, reply: CallToolResult): CallToolResul
       summarize(r, 'issues');
       data.result = pick(r, 'infoCount filePath valid byteLength numErrors numWarnings issues');
       break;
+    case 'create_procedural_assembly':
+      if (r.parts !== undefined) return reply;
+      data.result = pick(r, 'rootId duration warnings');
+      break;
     case 'create_mechanical_assembly':
       data.result = pick(r, 'rootId mechanismId actionName duration controlId warnings');
       break;

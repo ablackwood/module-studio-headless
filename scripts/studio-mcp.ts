@@ -1,3 +1,4 @@
+import { compileProcedural, procedural } from '../src/agent/procedural';
 import { AgentGateway } from './agent-gateway';
 import { compactReply } from './agent-replies';
 import { createPartInput, inspectPartInput, updatePartInput } from '../src/engineering/partSpec';
@@ -421,6 +422,25 @@ export function createStudioMcpServer(
     feature: bracketFeature(dimensions), name: 'Drilled L bracket', expectedRevision,
   }));
 
+  tool('create_procedural_assembly', {
+    description: 'Compile named nodes into one editable assembly. Meters, degrees, scalar variables and arithmetic. Set dryRun for validated counts without writing.',
+    inputSchema: { recipe: procedural, expectedRevision: revision, parentId: objectId.optional(),
+      duration: z.number().min(0.1).max(120).default(4), dryRun: z.boolean().optional() }, annotations: edit,
+  }, async ({ recipe, expectedRevision, duration, parentId, dryRun }) => {
+    try {
+      const compiled = compileProcedural(recipe);
+      const counts = { parts: compiled.parts.length, joints: compiled.joints.length, groups: compiled.groups?.length ?? 0 };
+      const current = runtime.agentSnapshot().revision;
+      if (expectedRevision !== current) return { isError: true, content: [{ type: 'text', text: JSON.stringify({
+        ok: false, code: 'STALE_REVISION', revision: current, error: 'Inspect the current revision.' }) }] };
+      const result = dryRun ? { ok: true, revision: current, result: counts } :
+        runtime.createAssembly(compiled, duration, expectedRevision, parentId);
+      return { isError: !result.ok, content: [{ type: 'text', text: JSON.stringify(result) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify({ ok: false,
+        code: 'PROCEDURAL_ERROR', error: error instanceof Error ? error.message : String(error) }) }] };
+    }
+  });
   tool('create_mechanical_assembly', {
     description: 'Create a custom assembly with parts and keyframed joints, a hinged case, linear slide, hydraulic cylinder (+Y), wheel (+Z axle), or solver-linked hydraulic-lift. Meters and degrees. Presets reach full travel at half duration then return. Custom joint times are fractions of duration. The lift returns mechanismId, lift control (0..1), follower joint IDs and cycle action info.',
     inputSchema: {
