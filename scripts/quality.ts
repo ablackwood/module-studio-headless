@@ -9,9 +9,9 @@ async function read(file: string) {
   if (!info.isFile() || info.size > 64000000) throw Error('Expected regular file under 64 MB');
   return readFile(file);
 }
-export async function inspectFile(file: string, checks: Parameters<typeof audit>[2] = {}) {
+export async function loadRigid(file: string) {
   const data = await read(file);
-  if (extname(file).toLowerCase() === '.stl') return audit(stl(data), [], checks);
+  if (extname(file).toLowerCase() === '.stl') return { scene: stl(data), animations: [] };
   if (
     data.toString('ascii', 0, 4) !== 'glTF' ||
     data.readUInt32LE(8) !== data.length ||
@@ -22,7 +22,11 @@ export async function inspectFile(file: string, checks: Parameters<typeof audit>
   if (doc.images?.length || doc.buffers?.some((b: { uri?: string }) => b.uri !== undefined))
     throw Error('Requires embedded, texture-free geometry');
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '');
-  return audit(gltf.scene, gltf.animations, checks);
+  return gltf;
+}
+export async function inspectFile(file: string, checks: Parameters<typeof audit>[2] = {}) {
+  const { scene, animations } = await loadRigid(file);
+  return audit(scene, animations, checks);
 }
 export async function fixFile(file: string, path: string) {
   if (!/\.stl$/i.test(file) || !isAbsolute(path) || !/\.stl$/i.test(path))

@@ -445,3 +445,5 @@ See [Editable CAD recipes](docs/cad-recipes.md) for compact plates, named dimens
 [Phase 7 rigging guide](docs/rigging.md) covers driven joints, hydraulic and vehicle motion, sampled collision checks and runtime controls.
 
 [Automated quality checks](docs/quality.md) inspect rigid GLB files and binary STL exports and can repair redundant STL facets on a new copy.
+
+[Visual inspection](docs/visual.md) generates contact sheets, differences, sections and offline mobile 3D pages from rigid exports.

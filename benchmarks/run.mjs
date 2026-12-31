@@ -182,6 +182,10 @@ if (process.env.STUDIO_BENCH_QA === '1') {
   const { quality } = await import('./quality.mjs');
   await quality(out, loader);
 }
+if (process.env.STUDIO_BENCH_VISUAL === "1") {
+  const { visual } = await import("./visual.mjs");
+  await visual(out);
+}
 const checks = await json(join(out, 'checks.json'));
 const replay = [];
 for (const name of cases) {

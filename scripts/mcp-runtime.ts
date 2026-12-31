@@ -27,7 +27,7 @@ const studioRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exportsDir = resolve(studioRoot, 'exports');
 export function assertSafeOutputPath(
   filePath: string,
-  expectedExtension: '.moduleproj' | '.glb' | '.stl' | '.png' | '.studio-session',
+  expectedExtension: '.moduleproj' | '.glb' | '.stl' | '.png' | '.html' | '.studio-session',
   allowExportsOverwrite = false,
 ): string {
   if (!filePath || !isAbsolute(filePath)) {
