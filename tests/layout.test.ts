@@ -82,3 +82,14 @@ it('checks motion, bounds uncertainty, exclusions and contact', () => {
   expect(clearance(model, { poses: [0.5] }).issues[0].kind).toBe('possible');
   expect(() => clearance(model, { pairs: [['missing', 'shoe']] })).toThrow();
 });
+it('orders chained placements and rejects cycles and duplicate drivers before mutation', () => {
+  const parts = [...nodes, { id: 'cap', size: [0.1, 0.1, 0.1] }];
+  const r = compileProcedural({
+    name: 'stack',
+    nodes: parts,
+    layout: { place: { cap: 'wheel.front', wheel: 'axle.front' } },
+  });
+  expect(r.parts[2].position).toEqual([1, 0, 1.15]);
+  expect(() => solve({ place: { wheel: 'axle', axle: 'wheel' } })).toThrow(/cycle/);
+  expect(() => solve({ place: { wheel: 'axle', 'wheel.left': 'axle' } })).toThrow(/Multiple/);
+});

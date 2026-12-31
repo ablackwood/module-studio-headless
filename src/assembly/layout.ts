@@ -66,8 +66,34 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
       p.applyEuler(new Euler(...(n.rotation.map((d) => (d * Math.PI) / 180) as [number, number, number])));
     return p.add(origin(n));
   }
+  const placements = new Map<string, [string, z.infer<typeof target>]>();
   for (const [key, raw] of Object.entries(plan.place ?? {})) {
-    const rule = typeof raw === 'string' ? { to: raw } : raw;
+    const id = key.split('.')[0];
+    get(id);
+    if (placements.has(id)) throw Error('Multiple placement rules: ' + id);
+    placements.set(id, [key, typeof raw === 'string' ? { to: raw } : raw]);
+  }
+  const visiting = new Set<string>(),
+    done = new Set<string>();
+  const residuals: Array<() => void> = [];
+  // A member depends on both its original parent frame and its target frame.
+  function visit(id: string) {
+    if (done.has(id)) return;
+    if (visiting.has(id)) throw Error('Assembly dependency cycle: ' + [...visiting, id].join(' -> '));
+    visiting.add(id);
+    const item = get(id);
+    if (item.parent) visit(item.parent);
+    const placement = placements.get(id);
+    if (placement) {
+      const [key, rule] = placement;
+      const destination = rule.to.split('.')[0];
+      visit(destination);
+      apply(key, rule);
+    }
+    visiting.delete(id);
+    done.add(id);
+  }
+  function apply(key: string, rule: z.infer<typeof target>) {
     const item = get(key.split('.')[0]);
     let source = key,
       destination = rule.to;
@@ -81,12 +107,19 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
       extra.setComponent(index >> 1, (index % 2 ? 1 : -1) * (rule.gap ?? 0));
       if (rule.axes && !rule.axes.includes('xyz'[index >> 1])) throw Error('Relative axis excluded');
     } else if (rule.gap !== undefined) throw Error('Gap requires a side');
-    const delta = anchor(destination)
-      .sub(anchor(source))
-      .add(extra)
-      .add(new Vector3(...(rule.offset ?? [0, 0, 0])));
-    if (rule.axes)
-      for (const [i, axis] of [...'xyz'].entries()) if (!rule.axes.includes(axis)) delta.setComponent(i, 0);
+    const correction = () => {
+      const delta = anchor(destination)
+        .sub(anchor(source))
+        .add(extra)
+        .add(new Vector3(...(rule.offset ?? [0, 0, 0])));
+      if (rule.axes)
+        for (const [i, axis] of [...'xyz'].entries()) if (!rule.axes.includes(axis)) delta.setComponent(i, 0);
+      return delta;
+    };
+    const delta = correction();
+    residuals.push(() => {
+      if (correction().length() > 1e-7) throw Error('Unsatisfied placement: ' + key);
+    });
     const next = xyz(new Vector3(...position(item)).add(delta));
     if ('pivot' in item) item.pivot = next;
     else item.position = next;
@@ -120,5 +153,7 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
       }
     }
   }
+  for (const id of placements.keys()) visit(id);
+  for (const verify of residuals) verify();
   return customAssembly.parse(model);
 }
