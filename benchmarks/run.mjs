@@ -29,7 +29,10 @@ const report = {
   cases: [],
 };
 for (const name of cases) {
-  const steps = await json(join(workflows, name + '.json'));
+  const steps = await json(join(workflows, name + '.json')).catch((error) => {
+    if (error.code !== 'ENOENT' || workflows !== join(here, 'procedural')) throw error;
+    return json(join(here, 'workflows', name + '.json'));
+  });
   const client = new Client({ name: 'studio-bench', version: '1' });
   const results = [],
     trace = [];
@@ -41,8 +44,24 @@ for (const name of cases) {
         args: [resolve('bin/mcp.mjs'), ...(profile === 'classic' ? [] : [agent ? '--agent' : '--compact'])],
       }),
     );
-    if (!report.catalog) {
+    const recorded = [];
+    const norm = (x) => JSON.stringify(x, (_, v) => (typeof v === 'string' ? v.replaceAll(out, '<run>') : v));
+    const record = (kind, input, output) =>
+      recorded.push({
+        kind,
+        input: enc.encode(norm(input), [], []).length,
+        output: enc.encode(norm(output), [], []).length,
+      });
+
+    const measuredCall = async (msg, ...rest) => {
+      const reply = await client.callTool(msg, ...rest);
+      const data = JSON.parse(reply.content[0].text);
+      record('operation', { tool: msg.name, args: msg.arguments }, data);
+      return reply;
+    };
+    {
       const { tools } = await client.listTools();
+      record('catalog', { method: 'tools/list' }, tools);
       report.catalog = { tools: tools.length, tokens: count(tools) };
     }
     const ready = performance.now();
@@ -62,7 +81,7 @@ for (const name of cases) {
           for (const key of ['filePath', 'outputPath'])
             if (step.args[key]) step.args[key] = resolve(out, step.args[key]);
         const start = performance.now();
-        const reply = await client.callTool({ name: 'studio_batch', arguments: wire }, undefined, {
+        const reply = await measuredCall({ name: 'studio_batch', arguments: wire }, undefined, {
           timeout: 120000,
         });
         const data = JSON.parse(reply.content[0].text);
@@ -104,7 +123,7 @@ for (const name of cases) {
         );
         for (const k of ['filePath', 'outputPath']) if (request[k]) request[k] = resolve(out, request[k]);
         const start = performance.now();
-        const reply = await client.callTool(
+        const reply = await measuredCall(
           agent ? { name: 'studio_call', arguments: { tool, args: request } } : { name: tool, arguments: request },
           undefined,
           { timeout: 120000 },
@@ -131,7 +150,7 @@ for (const name of cases) {
         });
       }
     const ms = Math.round(performance.now() - ready);
-    await save(name, { results, trace });
+    await save(name, { results, trace, recorded });
     const sum = (k) => trace.reduce((n, t) => n + t[k], 0);
     const row = {
       name,
@@ -151,4 +170,28 @@ for (const name of cases) {
 
 const { verify } = await import('./verify.mjs');
 await verify(out);
+const checks = await json(join(out, 'checks.json'));
+const replay = [];
+for (const name of cases) {
+  const log = await json(join(out, name + '.json'));
+  const ops = log.recorded.filter((op) => op.kind === 'operation');
+  const input = ops.reduce((sum, op) => sum + op.input, 0);
+  const reply = ops.reduce((sum, op) => sum + op.output, 0);
+  const { dimensions, triangles, volume, minimumRadius, bodies, warnings, maxPinErrorMm, strokeMm, maxErrorMm } =
+    checks[name];
+  const verification = count({
+    pass: true,
+    dimensions,
+    triangles,
+    volume,
+    minimumRadius,
+    bodies,
+    warnings,
+    maxPinErrorMm,
+    strokeMm,
+    maxErrorMm,
+  });
+  replay.push({ name, input, reply, verification, total: input + reply + verification });
+}
+await save('replay', replay);
 await save('metrics', report);

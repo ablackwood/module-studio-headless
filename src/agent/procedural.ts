@@ -8,6 +8,10 @@ const vec = z.tuple([scalar, scalar, scalar]);
 const variables = z.record(z.string().refine(validParameterName), scalar);
 const grid = z.strictObject({ count: z.union([scalar, vec]), step: vec, take: scalar.optional() });
 const common = {
+  vary: z
+    .record(z.string().refine(validParameterName), z.tuple([scalar, scalar]))
+    .refine((x) => Object.keys(x).length <= 16, 'At most 16 variation parameters')
+    .optional(),
   loop: z
     .strictObject({
       count: scalar,
@@ -70,6 +74,7 @@ const group = z.strictObject({ ...common, group: z.literal(true) });
 const nodeSchema = z.union([part, instance, joint, group]);
 const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(nodeSchema).min(1).max(184) });
 export const procedural = z.strictObject({
+  seed: z.number().int().min(0).max(4294967295).optional(),
   components: z
     .record(componentName, component)
     .refine((v) => Object.keys(v).length <= 32, 'At most 32 definitions')
@@ -245,18 +250,41 @@ function reflected(item: Flat, axis: Axis, plane: number): Flat {
   if ('dimensions' in item) return { ...item, position, rotation: reflectRotation(item.rotation, axis) };
   return { ...item, position };
 }
+// FNV-1a followed by a 32-bit avalanche. An instance's path and variable name
+// identify its draw, so adding unrelated geometry never changes its variation.
+function sample(key: string) {
+  let h = 2166136261;
+  for (let k = 0; k < key.length; k++) h = Math.imul(h ^ key.charCodeAt(k), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function varied(env: Scope, node: Node, seed: number | undefined, path: string) {
+  if (!node.vary) return env;
+  if (seed === undefined) throw Error('Variation needs an explicit integer seed');
+  const values: Record<string, number> = {};
+  for (const [key, [lo, hi]] of Object.entries(node.vary)) {
+    const a = value(lo, env),
+      b = value(hi, env);
+    if (a > b || !Number.isFinite(b - a)) throw Error('Invalid variation range: ' + key);
+    values[key] = a + (b - a) * sample(JSON.stringify([seed, path, key]));
+  }
+  return scope(values, env);
+}
+
 // Expand into the same validated assembly format used by hand-authored jobs.
 export function compileProcedural(input: unknown): Assembly {
   const spec = procedural.parse(input);
   const base = scope(spec.vars ?? {});
   const definitions = spec.components ?? {};
   let remaining = 1024;
-  function expand(nodes: Node[], outer: Scope, path: string[] = []): Flat[] {
+  function expand(nodes: Node[], outer: Scope, path: string[] = [], instancePath: string[] = []): Flat[] {
     const out: Flat[] = [];
     for (const node of nodes)
       for (const spot of placements(node, outer)) {
         if (--remaining < 0) throw Error('Expansion limit of 1024 placements exceeded');
-        const env = spot.env;
+        const address = [...instancePath, node.id + spot.suffix];
+        const env = varied(spot.env, node, spec.seed, JSON.stringify(address));
         if (!enabled(node.when, env)) continue;
         const offset = add(vector(node.at, env), spot.offset);
         let items: Flat[];
@@ -270,7 +298,7 @@ export function compileProcedural(input: unknown): Assembly {
           }
           if (path.includes(node.use)) throw Error('Recursive component: ' + node.use);
           if (path.length >= 8) throw Error('Component nesting exceeds 8 levels');
-          items = expand(def.nodes, scope(inputs, base), [...path, node.use]);
+          items = expand(def.nodes, scope(inputs, base), [...path, node.use], address);
           if (!items.length) throw Error('Empty component: ' + node.use);
         } else if ('axis' in node) {
           const times = node.times;

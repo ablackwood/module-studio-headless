@@ -419,3 +419,5 @@ External CAD reference analysis optionally requires Python with
 Browser downloads and interactive image editing are not exposed as MCP tools.
 
 Run `npm run build` for type checking and `npm test` for kernel and CLI tests.
+
+See [Procedural assemblies](docs/procedural.md) for repeated geometry, reusable rigs, seeded variations and replay benchmarks.

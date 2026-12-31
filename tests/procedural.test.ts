@@ -146,3 +146,56 @@ it('rejects cyclic definitions, invalid keyframes and empty groups', () => {
   expect(() => build([box, { id: 'j', axis: [1, 0, 0], keys: [0, 90], times: [0] }])).toThrow(/time/);
   expect(() => build([box, { id: 'unused', group: true }])).toThrow(/Empty/);
 });
+it('is repeatable across rebuilds and unrelated insertions, with explicit seeds', () => {
+  const scatter = {
+    ...box,
+    loop: { count: 4 },
+    vary: { dx: [-0.3, 0.3], shade: [0, 1] },
+    at: ['dx', 0, 0],
+    metalness: 'shade',
+  };
+  const first = build([scatter], { seed: 91 }).parts;
+  expect(first).toEqual(build([scatter], { seed: 91 }).parts);
+  expect(first).toEqual(build([{ ...box, id: 'unrelated' }, scatter], { seed: 91 }).parts.slice(1));
+  expect(first).not.toEqual(build([scatter], { seed: 92 }).parts);
+  expect(new Set(first.map((p) => p.position[0])).size).toBe(4);
+  for (const p of first) expect(Math.abs(p.position[0])).toBeLessThan(0.3);
+  expect(() => build([scatter])).toThrow(/seed/);
+  expect(() => build([{ ...scatter, vary: { dx: [1, 0] } }], { seed: 1 })).toThrow(/range/);
+});
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createStudioMcpServer } from '../scripts/studio-mcp';
+
+it('discovers, previews, rejects and atomically commits through the compact interface', async () => {
+  const server = createStudioMcpServer(undefined, undefined, 'agent'),
+    client = new Client({ name: 'procedural', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  const tool = 'create_procedural_assembly';
+  const call = async (args: Record<string, unknown>, name = 'studio_call') => {
+    const r = await client.callTool({ name, arguments: name === 'studio_call' ? { tool, args } : args });
+    return JSON.parse((r.content as { text: string }[])[0].text);
+  };
+  try {
+    expect((await call({ tool }, 'studio_discover')).schema.properties.recipe).toBeTruthy();
+    const recipe = { name: 'test', nodes: [{ ...box, grid: { count: 2, step: [1, 0, 0] } }] };
+    expect(await call({ recipe, expectedRevision: 0, dryRun: true })).toMatchObject({
+      revision: 0,
+      result: { parts: 2 },
+    });
+    expect((await call({ recipe: { ...recipe, nodes: [box, box] }, expectedRevision: 0 })).ok).toBe(false);
+    expect(await call({ recipe, expectedRevision: 0 })).toMatchObject({
+      ok: true,
+      revision: 1,
+      result: { rootId: expect.any(String) },
+    });
+    expect((await call({ recipe, expectedRevision: 0 })).code).toBe('STALE_REVISION');
+    const delta = await call({ sinceRevision: 0 }, 'studio_changes');
+    expect(delta.result.changes.filter((x: { kind: string }) => x.kind === 'mesh')).toHaveLength(2);
+  } finally {
+    await client.close();
+  }
+});
