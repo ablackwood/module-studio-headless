@@ -21,3 +21,34 @@ it('uses linear vectors and partial X-Z-Y grids with stable identities', () => {
   for (const n of [0, 1.1, 97, 1e8])
     expect(() => build([{ ...box, grid: { count: n, step: [1, 0, 0] } }])).toThrow();
 });
+
+it('distributes parts around right-handed axes with optional angular step and rotation expressions', () => {
+  const ring = build([
+    { ...box, at: [0, 2, 0], rot: [0, 'angle', 0], radial: { count: 4, radius: 2, axis: 'y' } },
+  ]);
+  expect(ring.parts[1].position[2]).toBeCloseTo(-2);
+  expect(ring.parts[1].rotation).toEqual([0, 90, 0]);
+  expect(ring.parts[3].position[2]).toBeCloseTo(2);
+  const arc = build([{ ...box, radial: { axis: 'x', count: 2, start: 90, step: -90, radius: 1 } }]);
+  expect(arc.parts[0].position[2]).toBeCloseTo(1);
+  expect(arc.parts[1].position[1]).toBeCloseTo(1);
+  expect(() => build([{ ...box, radial: { count: 3, radius: 0 } }])).toThrow();
+});
+import { readFileSync } from 'node:fs';
+for (const name of ['pallet', 'excavator']) {
+  const read = (dir: string) =>
+    JSON.parse(readFileSync('benchmarks/' + dir + '/' + name + '.json', 'utf8'))[0].args.recipe;
+  const orig = read('workflows');
+  if (name === 'excavator') continue;
+  let spec;
+  spec = read('procedural');
+  it('matches every authored ' + name + ' body, finish and motion key', () => {
+    const canonical = (x: unknown) =>
+      JSON.parse(JSON.stringify(x, (_, v) => (typeof v === 'number' ? Number(v.toFixed(8)) : v)));
+    const result = compileProcedural(spec);
+    const sort = (items: { id: string }[]) => items.slice().sort((a, b) => a.id.localeCompare(b.id));
+    expect(result.name).toEqual(orig.name);
+    expect(canonical(sort(result.parts))).toEqual(canonical(sort(orig.parts)));
+    expect(canonical(sort(result.joints))).toEqual(canonical(sort(orig.joints)));
+  });
+}

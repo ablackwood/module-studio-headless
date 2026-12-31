@@ -8,6 +8,15 @@ const variables = z.record(z.string().refine(validParameterName), scalar);
 const grid = z.strictObject({ count: z.union([scalar, vec]), step: vec, take: scalar.optional() });
 const common = {
   grid: grid.optional(),
+  radial: z
+    .strictObject({
+      count: scalar,
+      radius: scalar,
+      axis: z.enum(['x', 'y', 'z']).optional(),
+      start: scalar.optional(),
+      step: scalar.optional(),
+    })
+    .optional(),
   id: z.string().min(1).max(80),
   at: vec.optional(),
   parent: z.string().max(80).optional(),
@@ -85,6 +94,26 @@ function finish(color: Node['color'], env: Scope) {
 }
 type Placement = { env: Scope; suffix: string; offset: Triple };
 function* placements(node: Node, base: Scope): Generator<Placement> {
+  if (node.radial) {
+    if (node.grid) throw Error('Use one pattern per node');
+    const r = node.radial,
+      n = count(value(r.count, base)),
+      radius = value(r.radius, base);
+    if (radius <= 0) throw Error('Positive radius required');
+    const start = value(r.start ?? 0, base),
+      step = value(r.step ?? 360 / n, base);
+    const axis = r.axis ?? 'z';
+    for (let i = 0; i < n; i++) {
+      const angle = start + i * step;
+      if (!Number.isFinite(angle)) throw Error('Invalid angle');
+      const theta = ((angle % 360) * Math.PI) / 180,
+        a = radius * Math.cos(theta),
+        b = radius * Math.sin(theta);
+      const offset: Triple = axis === 'z' ? [a, b, 0] : axis === 'x' ? [0, a, b] : [a, 0, -b];
+      yield { env: scope({ i, angle }, base), offset, suffix: String(i) };
+    }
+    return;
+  }
   if (node.grid) {
     const { step, count: qty, take } = node.grid;
     const linear = !Array.isArray(qty);
