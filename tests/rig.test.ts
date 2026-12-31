@@ -71,3 +71,15 @@ it('schedules delayed repeated cycles with a dwell', () => {
   const m = rig(joint('a'), { rig: { cycles: { a: { to: 45, delay: 0.2, hold: 0.5, repeat: 2 } } } });
   expect(m.joints[0].keys.map((k) => k.value)).toEqual([0, 0, 45, 45, 0, 45, 45, 0]);
 });
+import { inspectMotion } from '../src/rig/inspect';
+it('includes off-grid peaks in sampled bounds and detects intermediate collisions', () => {
+  const m = rig([
+    ...joint('rod', [0, 2, 0], { motion: 'translate', times: [0, 0.3, 1] }),
+    { id: 'stop', size: [0.1, 0.1, 0.1], at: [0, 0, 2] },
+  ]);
+  const r = inspectMotion(m, { samples: 35 });
+  expect(r.samples).toBe(36);
+  expect(r.interferences).toBeGreaterThanOrEqual(1);
+  expect(r.max[2]).toBeCloseTo(2.05);
+  expect(inspectMotion(m, { exclude: [['stop', 'rodMesh']] }).total).toBe(0);
+});

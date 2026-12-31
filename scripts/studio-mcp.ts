@@ -1,3 +1,4 @@
+import {inspection,inspectMotion} from '../src/rig/inspect';
 import {AssemblyPlans} from '../src/assembly/rebuild';
 import {clearance,checkOptions} from '../src/assembly/clearance';
 import {createLibrary} from '../src/components/catalog';
@@ -452,6 +453,10 @@ export function createStudioMcpServer(
       return {isError:!result.ok,content:[{type:'text',text:JSON.stringify(result)}]};
     }catch(error){return componentReply(()=>{throw error;});}
   });
+  tool('inspect_rig_motion',{
+    description:'Sample the motion envelope and collisions at all keys plus evenly spaced poses. Conservative for non-box parts. Gaps between samples are unchecked.',
+    inputSchema:{recipe:procedural,library:imports.optional(),checks:inspection.optional()},annotations:readOnly
+  },async ({recipe,library:definitions,checks})=>componentReply(()=>inspectMotion(library.assembly(recipe,definitions),checks)));
   tool('inspect_assembly_clearance',{
     description:'Check procedural part pairs at normalized poses. Box overlaps are confirmed, other bounds conflicts are possible. No scene changes.',
     inputSchema:{recipe:procedural,library:imports.optional(),checks:checkOptions.optional()},annotations:readOnly
