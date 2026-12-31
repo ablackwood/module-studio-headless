@@ -13,7 +13,7 @@ const parameterKeys: Record<EditorMethod, readonly string[]> = {
   createParametricPart:['spec','dryRun','expectedRevision','requestId'],
   inspectPartParameters:['objectId'], updatePartParameters:['objectId','set','dryRun','expectedRevision','requestId'],
   inspectEngineering: [], evaluateEngineering: ['text', 'dimension'], editEngineering: ['definition', 'expectedRevision', 'requestId'],
-  solveSketch: ['sketch', 'drag', 'requestId'], measureBody: ['objectId', 'requestId'],
+  solveSketch: ['sketch', 'requireFullyConstrained', 'drag', 'requestId'], measureBody: ['objectId', 'requestId'],
   inspectSketches: [], finishSketch: ['geometry', 'name', 'ownerId', 'expectedRevision', 'requestId'],
   editSavedSketch: ['sketchId', 'geometry', 'name', 'expectedRevision', 'requestId'],
   discardSketch: ['sketchId', 'expectedRevision', 'requestId'],

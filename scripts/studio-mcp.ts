@@ -265,7 +265,7 @@ export function createStudioMcpServer(
     inputSchema: {}, annotations: readOnly }, () => invoke('inspectEngineering', {}));
   tool('evaluate_engineering', { description: 'Evaluate bounded arithmetic/units/current named parameters without changing the document. Canonical meters/radians.',
     inputSchema: evaluateEngineeringInput.shape, annotations: readOnly }, args => invoke('evaluateEngineering', args));
-  tool('solve_sketch', { description: 'Read-only cancellable exact line/arc constraint-worker solve, including open drafts. Returns solved geometry, DOF and redundant IDs; failures preserve all native work.',
+  tool('solve_sketch', { description: 'Read-only cancellable exact line/arc constraint-worker solve, including open drafts. requireFullyConstrained rejects remaining freedom or redundancy. Returns solved geometry, DOF and redundant IDs; failures preserve all native work.',
     inputSchema: solveSketchInput.shape, annotations: readOnly }, args => invoke('solveSketch', args));
   tool('measure_body', { description: 'Read-only native OCCT or explicitly approximate mesh world/rest measurements. Canonical m/m2/m3/rad; open mesh volume unavailable.',
     inputSchema: measureBodyInput.shape, annotations: readOnly }, args => invoke('measureBody', args));

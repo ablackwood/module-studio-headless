@@ -899,12 +899,14 @@ export class AgentSession {
   async solveSketch(input: unknown): Promise<AgentResult<unknown>> {
     const snapshot = this.store.getSnapshot();
     try {
-      const { sketch, drag, requestId = newId() } = solveSketchInput.parse(input);
+      const { sketch, drag, requireFullyConstrained, requestId = newId() } = solveSketchInput.parse(input);
       for (const constraint of sketch.constraints ?? []) if ('expression' in constraint)
         constraint.expression = evaluateExpression(constraint.expression.text, constraint.kind === 'angle' ? 'angle' : 'length', parameterEnvironment(engineeringDefinition(snapshot.project)));
       return await this.withReadRequest<unknown>(requestId, async signal => {
         try {
           const result = await runSketchSolve(sketch, signal, drag);
+          if (requireFullyConstrained && (!sketch.segments.length || result.degreesOfFreedom !== 0 || result.redundant.length || result.partiallyRedundant.length))
+            return { ...failure('SKETCH_NOT_FULLY_CONSTRAINED', 'Resolve free dimensions and redundant constraints.'), details: { degreesOfFreedom: result.degreesOfFreedom, redundant: result.redundant, partiallyRedundant: result.partiallyRedundant } };
           if (this.store.getSnapshot().project !== snapshot.project) return failure('STALE_REVISION', 'Document changed during constraint solving; no geometry committed.');
           return success(result, snapshot.revision);
         } catch (error) { return { ...failure(signal.aborted ? 'CANCELLED' : 'CONSTRAINT_REJECTED', errorText(error)),

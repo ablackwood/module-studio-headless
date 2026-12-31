@@ -9,6 +9,6 @@ export const evaluateEngineeringInput = z.object({ text: z.string().min(1).max(5
 export const editEngineeringInput = z.object({ definition: engineeringInput }).strict();
 export const measureBodyInput = z.object({ objectId: z.string().min(1).max(200), requestId: z.string().min(1).max(128).optional() }).strict();
 export const solveSketchInput = z.object({
-  sketch: openSketchInput, drag: z.object({ point: sketchPointReferenceInput, position: point }).strict().optional(),
+  sketch: openSketchInput, requireFullyConstrained: z.boolean().optional(), drag: z.object({ point: sketchPointReferenceInput, position: point }).strict().optional(),
   requestId: z.string().min(1).max(128).optional(),
 }).strict();
