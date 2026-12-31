@@ -1,3 +1,4 @@
+import { isCadPrimitive } from '../cad/validation';
 import { z } from 'zod';
 import { identifier, literal } from './partSpec';
 import { evaluateExpression } from './expression';
@@ -35,7 +36,15 @@ const loft = z.strictObject({
     .max(8),
 });
 const sweep = z.strictObject({ ...key, kind: z.literal('sweep'), points, path: z.array(xyz).min(2).max(16) });
-const step = z.union([block, cylinder, extrude, revolve, loft, sweep]);
+const primitive = z.union([block, cylinder, extrude, revolve, loft, sweep]);
+const booleanStep = z.strictObject({
+  ...key,
+  kind: z.literal('boolean'),
+  operation: z.enum(['subtract', 'union', 'intersect']),
+  tool: primitive,
+  at: xyz.optional(),
+});
+const step = z.union([primitive, booleanStep]);
 export const recipeSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   mm: values.optional(),
@@ -73,6 +82,18 @@ function dimensions(recipe: Recipe) {
   return read;
 }
 function feature(s: Step, read: ReturnType<typeof dimensions>, prior?: CadSource): CadFeature {
+  if (s.kind === 'boolean') {
+    if (!prior) throw Error('Boolean needs a preceding solid');
+    const tool = feature(s.tool, read);
+    if (!isCadPrimitive(tool)) throw Error('Expected a solid tool');
+    return {
+      kind: 'boolean',
+      operation: s.operation,
+      tool,
+      position: s.at ? (s.at.map(read) as [number, number, number]) : [0, 0, 0],
+    };
+  }
+  if (prior) throw Error('Only the first step may be a base solid');
   const profile = (pts: z.infer<typeof points>) => pts.map(([x, y]): [number, number] => [read(x), read(y)]);
   if (s.kind === 'extrude') return { kind: 'extrude', profile: profile(s.points), depth: read(s.depth) };
   if (s.kind === 'revolve') return { kind: 'revolve', profile: profile(s.points), angle: s.degrees };

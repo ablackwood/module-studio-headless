@@ -135,3 +135,19 @@ it('builds solid profile extrusions, revolutions, sweeps and lofts', async () =>
     ),
   ).rejects.toThrow(/origin/);
 });
+it('retains expression-driven add, cut and common solids and rolls back empty results', async () => {
+  const rt = new StudioRuntime();
+  const tool = { kind: 'box', key: 'die', size: ['span', 20, 10] };
+  const make = (operation: string, x: number) => ({
+    ...job(box, { key: 'trim', kind: 'boolean', operation, tool, at: [x, 0, 0] }),
+    mm: { span: 20 },
+  });
+  for (const [op, volume] of [
+    ['intersect', 3000],
+    ['subtract', 3000],
+    ['union', 7000],
+  ] as const)
+    expect((await rt.buildRecipe(make(op, 10), 0, true)).volume * 1e9).toBeCloseTo(volume, 3);
+  await expect(rt.buildRecipe(make('intersect', 100), 0)).rejects.toThrow();
+  expect(rt.agentSnapshot().revision).toBe(0);
+});
