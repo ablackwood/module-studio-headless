@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest';
 import { compactReply } from '../scripts/agent-replies';
 it('keeps validation issues, images and revision while trimming GLB lists', () => {
-  const data = { ok: true, revision: 3, result: { valid: false, numErrors: 1, issues: ['bad'], meshes: [1, 2] } };
+  const data = {
+    ok: true,
+    revision: 3,
+    result: { valid: false, numErrors: 1, issues: ['bad'], meshes: [1, 2] },
+  };
   const reply = {
     content: [
       { type: 'text' as const, text: JSON.stringify(data) },
@@ -185,6 +189,61 @@ it('reports concise field paths and keeps full errors available', async () => {
     expect(stale.ok).toBe(false);
     expect(stale.hint).toBeTruthy();
     expect((await call('studio_session_status')).revision).toBe(0);
+  } finally {
+    await client.close();
+  }
+});
+
+import { receipt } from '../scripts/agent-receipt';
+it('preserves warnings, diagnostics, unknown results and invalid reports', () => {
+  for (const result of [
+    { report: { warnings: ['thin wall'] } },
+    { khronos: { numErrors: 1 } },
+    { diagnostics: ['clipped'] },
+    { valid: false },
+    { issues: [{ severity: 1 }] },
+  ]) {
+    const row = { ok: true, result };
+    expect(receipt('export_glb_file', row)).toBe(row);
+  }
+  const other = { ok: true, result: { id: 'a' } };
+  expect(receipt('future_tool', other)).toBe(other);
+});
+it('keeps intermediate fields addressable after projection without mutating the row', () => {
+  const row = { ok: true, revision: 3, result: { objectId: 'abc', exportRootId: 'parent', committed: true } };
+  const reduced = receipt('create_plate', row);
+  expect(reduced).not.toHaveProperty('result.exportRootId');
+  expect(row.result.exportRootId).toBe('parent');
+});
+it('supports full steps, tuple arguments and precise failure positions in receipt mode', async () => {
+  const { client, invoke, call } = await agent();
+  try {
+    const result = await invoke('studio_batch', {
+      mode: 'receipt',
+      steps: [
+        ['validate_scene', {}],
+        { tool: 'validate_scene', full: true },
+        ['new_project', { expectedRevision: { $from: '0.revision' } }],
+        ['get_object', { id: { $from: '2.constructor' } }],
+        ['new_project', { expectedRevision: 0 }],
+      ],
+    });
+    expect(result.failedStep).toBe(3);
+    expect(result.failure.code).toBe('STEP_FAILED');
+    expect(result.results[0]).toEqual({ result: [] });
+    expect(result.results[1].ok).toBe(true);
+    expect(result.revision).toBe((await call('studio_session_status')).revision);
+  } finally {
+    await client.close();
+  }
+});
+it('requires explicit receipt mode before accepting tuple steps', async () => {
+  const { client, invoke } = await agent();
+  try {
+    for (const mode of ['atomic', 'sequence']) {
+      const result = await invoke('studio_batch', { mode, steps: [['validate_scene', {}]] });
+      expect(result.code).toBe('INVALID_BATCH');
+    }
   } finally {
     await client.close();
   }
