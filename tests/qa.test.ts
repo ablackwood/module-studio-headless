@@ -42,3 +42,15 @@ it('separates face contacts from possible overlaps and respects exclusions', () 
   expect(conflicts(p, { clearance: 0 }).map((i) => i.subject)).toEqual(['b/c']);
   expect(conflicts(p, { clearance: 0.1, exclude: [['c', 'b']] })[0].code).toBe('possibleClearance');
 });
+import { align } from '../src/qa/spatial';
+it('checks mirrored extents and face alignment', () => {
+  const p = bodies(new Group().add(box('a', -2), box('b', 2)));
+  const base = { pair: ['a', 'b'] as [string, string], tolerance: 0.001, plane: 0 };
+  expect(
+    align(p, [
+      { ...base, axis: 'x', feature: 'mirror' },
+      { ...base, axis: 'y', feature: 'min' },
+    ]),
+  ).toHaveLength(0);
+  expect(align(p, [{ ...base, axis: 'x', feature: 'mirror', plane: 1 }])[0].actual).toBe(2);
+});

@@ -82,3 +82,32 @@ export function conflicts(parts: Body[], c: z.infer<typeof collision>) {
     }
   return issues;
 }
+export const alignment = z.strictObject({
+  pair,
+  axis: z.enum(['x', 'y', 'z']),
+  feature: z.enum(['min', 'center', 'max', 'mirror']),
+  plane: z.number().default(0),
+  tolerance: length,
+});
+export function align(parts: Body[], checks: z.infer<typeof alignment>[]) {
+  const issues: Finding[] = [];
+  for (const c of checks) {
+    const [a, b] = c.pair.map((n) => get(parts, n).box);
+    const { axis, feature } = c;
+    let error: number;
+    if (feature === 'mirror') {
+      const center = a.getCenter(new Vector3());
+      center[axis] = 2 * c.plane - center[axis];
+      error = Math.max(
+        center.distanceTo(b.getCenter(new Vector3())),
+        a.getSize(new Vector3()).distanceTo(b.getSize(new Vector3())),
+      );
+    } else {
+      const value = (box: Box3) =>
+        feature === 'center' ? box.getCenter(new Vector3())[axis] : box[feature][axis];
+      error = Math.abs(value(a) - value(b));
+    }
+    if (error > c.tolerance + 1e-9) issues.push(finding(feature + '.' + axis, c.pair.join('/'), error));
+  }
+  return issues;
+}
