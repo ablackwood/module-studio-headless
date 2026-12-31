@@ -37,3 +37,11 @@ it('isolates nested parts in world coordinates without changing source', () => {
   expect(root.children[1].position.x).toBe(3);
   expect(() => isolate(root, ['bad'])).toThrow(/selection/);
 });
+import { explode } from '../src/visual/parts';
+it('explodes display copies radially and keeps original transforms', () => {
+  const root = new Group().add(box('left', -2), box('right', 2));
+  const shown = explode(isolate(root), 1);
+  expect(shown.children[0].position.x).toBeLessThan(0);
+  expect(shown.children[1].position.x).toBeGreaterThan(0);
+  expect(root.children[1].position.x).toBe(2);
+});

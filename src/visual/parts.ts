@@ -18,3 +18,16 @@ export function isolate(root: Object3D, ids?: string[]) {
   if (wanted.size || !scene.children.length) throw Error('Invalid selection: ' + [...wanted].join(','));
   return scene;
 }
+export function explode(scene: Group, factor: number) {
+  if (!factor) return scene;
+  const bounds = new Box3().setFromObject(scene, true),
+    center = bounds.getCenter(new Vector3());
+  const step = bounds.getSize(new Vector3()).length() * 0.15 * factor;
+  scene.children.forEach((part, i) => {
+    const offset = new Box3().setFromObject(part, true).getCenter(new Vector3()).sub(center);
+    if (offset.lengthSq() < 1e-18) offset.set(0, i % 2 ? 1 : -1, 0);
+    part.position.addScaledVector(offset.normalize(), step);
+  });
+  scene.updateMatrixWorld(true);
+  return scene;
+}
