@@ -73,3 +73,18 @@ it('screens printer limits, shell count and sampled wall thickness', () => {
   expect(r.map((f) => f.code)).toEqual(['shells', 'build.x', 'thinWall']);
   expect(r[2].actual).toBeCloseTo(0.002);
 });
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { repair } from '../src/qa/stl';
+it('repairs a copy, drops exact repeats and refuses holes', () => {
+  const data = Buffer.from(new STLExporter().parse(box('cube'), { binary: true }).buffer);
+  const dirty = Buffer.concat([data, data.subarray(84, 134)]);
+  dirty.writeUInt32LE(13, 80);
+  dirty.fill(0, 84, 96);
+  const result = repair(dirty);
+  expect(result).toMatchObject({ removed: 1, normals: 1 });
+  expect(result.bytes.length).toBe(data.length);
+  expect(dirty.readUInt32LE(80)).toBe(13);
+  const broken = data.subarray(0, data.length - 50);
+  broken.writeUInt32LE(11, 80);
+  expect(() => repair(broken)).toThrow(/manual/);
+});
