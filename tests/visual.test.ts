@@ -26,3 +26,14 @@ it('assembles arbitrary inspection views in row order', () => {
   expect([img.width, img.height]).toEqual([192, 192]);
   expect(img.data.at(-1)).toBe(0);
 });
+import { isolate } from '../src/visual/parts';
+import { Box3 } from 'three';
+it('isolates nested parts in world coordinates without changing source', () => {
+  const root = new Group().add(box('left'), box('right', 3));
+  root.position.x = 2;
+  const solo = isolate(root, ['right']);
+  expect(solo.children.length).toBe(1);
+  expect(new Box3().setFromObject(solo).min.x).toBe(4);
+  expect(root.children[1].position.x).toBe(3);
+  expect(() => isolate(root, ['bad'])).toThrow(/selection/);
+});
