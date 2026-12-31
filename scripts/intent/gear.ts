@@ -7,6 +7,7 @@ export function runningGear(
   parent: string | undefined,
   library: Node,
   components: Node,
+  paint: string,
 ) {
   if ('rollers' in item) {
     library.roller = { id: 'roller' };
@@ -28,7 +29,7 @@ export function runningGear(
       id: 'stripe',
       at: marker[0],
       size: marker[1],
-      color: '#f2a91f',
+      color: paint,
       parent: roll ? '$' : undefined,
     });
   components[wheel] = { nodes };
