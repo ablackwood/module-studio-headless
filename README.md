@@ -437,3 +437,7 @@ See [Editable CAD recipes](docs/cad-recipes.md) for compact plates, named dimens
 ## Component library
 
 [Search, create and version reusable assemblies](docs/components.md) through the MCP tools.
+
+## Assembly positioning
+
+[Attach components, distribute rows, check motion clearance and revise an assembly](docs/assembly.md).

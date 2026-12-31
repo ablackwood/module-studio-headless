@@ -127,3 +127,5 @@ For the independent arm install OpenSCAD on PATH and run `cd benchmarks/loader &
 The six-second cycle has 74 bodies, four rolling wheels, a 22° steering hinge, 52° lift, 84° bucket curl and paired telescoping rams. Each export must pass GLB validation, generate distinct rest and raised sheets, and follow reference paths over 121 samples. The verifier checks wheel markers and bucket center tooth within 0.1 mm, pin alignment within 2 mm and over 600 mm of stroke. Rigid geometry is illustrative. This benchmark scores animation and reuse, not ground contact physics or load capacity.
 
 Pair trial numbers with the archived five-case runs, then select the median by combined replay cost. Select the standalone loader median separately. Keep catalog counts and overlapping wall times separate from token scores.
+
+The Phase 6 workflows use centered distribution on the pallet, excavator and loader. Run the five original cases with `STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/assembly1 benchmarks/assembly` and the loader with `STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/loader6 benchmarks/assembly loader`.

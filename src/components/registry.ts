@@ -105,6 +105,9 @@ export class ComponentLibrary {
     if (!def) throw Error('Unknown custom component: ' + id);
     return structuredClone(def);
   }
+  pin(spec: Spec): Spec {
+    return { ...spec, version: spec.version ?? this.latest.get(spec.id) };
+  }
   private resolve(spec: Spec) {
     const entry = this.entries.get(spec.id);
     if (!entry) throw Error('Unknown component: ' + spec.id);

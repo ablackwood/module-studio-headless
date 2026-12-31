@@ -18,7 +18,7 @@ const target = z.strictObject({
     .string()
     .regex(/^[xyz]{1,3}$/)
     .optional(),
-  offset: vec.optional(),
+  offset: z.union([vec, z.number()]).optional(),
 });
 export const layout = z.strictObject({
   pins: z.record(ref, vec).optional(),
@@ -107,11 +107,16 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
       extra.setComponent(index >> 1, (index % 2 ? 1 : -1) * (rule.gap ?? 0));
       if (rule.axes && !rule.axes.includes('xyz'[index >> 1])) throw Error('Relative axis excluded');
     } else if (rule.gap !== undefined) throw Error('Gap requires a side');
+    const offset = rule.offset;
+    if (typeof offset === 'number') {
+      const face = destination.split('.')[1];
+      const k = ['left', 'right', 'bottom', 'top', 'back', 'front', 'leftMount', 'rightMount'].indexOf(face);
+      if (k < 0 || pins.has(destination)) throw Error('Scalar offset requires a standard face or mount');
+      const axis = k >= 6 ? 2 : k >> 1;
+      extra.setComponent(axis, extra.getComponent(axis) + (k % 2 ? 1 : -1) * offset);
+    } else if (offset) extra.add(new Vector3(...offset));
     const correction = () => {
-      const delta = anchor(destination)
-        .sub(anchor(source))
-        .add(extra)
-        .add(new Vector3(...(rule.offset ?? [0, 0, 0])));
+      const delta = anchor(destination).sub(anchor(source)).add(extra);
       if (rule.axes)
         for (const [i, axis] of [...'xyz'].entries()) if (!rule.axes.includes(axis)) delta.setComponent(i, 0);
       return delta;

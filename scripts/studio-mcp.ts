@@ -1,3 +1,4 @@
+import {AssemblyPlans} from '../src/assembly/rebuild';
 import {clearance,checkOptions} from '../src/assembly/clearance';
 import {createLibrary} from '../src/components/catalog';
 import {request as componentRequest,imports,manifest,searchInput} from '../src/components/registry';
@@ -435,6 +436,22 @@ export function createStudioMcpServer(
   }));
 
   const library=createLibrary();
+  const plans = new AssemblyPlans(library);
+  tool('revise_assembly', {
+    description: 'Rebuild a session procedural assembly by replacing library aliases or changing declared variables. Keeps the root, regenerates children. Use dryRun to validate first.',
+    inputSchema: {rootId:objectId,expectedRevision:revision,replace:imports.optional(),vars:z.record(z.string(),z.number().finite()).optional(),dryRun:z.boolean().optional()},annotations:edit
+  }, async({rootId,expectedRevision,replace,vars,dryRun})=>{
+    const state=runtime.agentSnapshot();
+    if(state.revision!==expectedRevision)return {isError:true,content:[{type:'text',text:JSON.stringify({ok:false,code:'STALE_REVISION',revision:state.revision})}]};
+    try {
+      const next=plans.revise(state,rootId,replace??{},vars??{});
+      const compiled=library.assembly(next.recipe,next.library);
+      if(dryRun)return componentReply(()=>({ok:true,revision:state.revision,result:{parts:compiled.parts.length,joints:compiled.joints.length}}));
+      const result=runtime.createAssembly(compiled,next.duration,expectedRevision,undefined,rootId);
+      if(result.ok)plans.remember(runtime.agentSnapshot(),rootId,next);
+      return {isError:!result.ok,content:[{type:'text',text:JSON.stringify(result)}]};
+    }catch(error){return componentReply(()=>{throw error;});}
+  });
   tool('inspect_assembly_clearance',{
     description:'Check procedural part pairs at normalized poses. Box overlaps are confirmed, other bounds conflicts are possible. No scene changes.',
     inputSchema:{recipe:procedural,library:imports.optional(),checks:checkOptions.optional()},annotations:readOnly
@@ -482,6 +499,7 @@ export function createStudioMcpServer(
         ok: false, code: 'STALE_REVISION', revision: current, error: 'Inspect the current revision.' }) }] };
       const result = dryRun ? { ok: true, revision: current, result: counts } :
         runtime.createAssembly(compiled, duration, expectedRevision, parentId);
+      if (!dryRun && result.ok && "rootId" in result.result) plans.remember(runtime.agentSnapshot(), result.result.rootId,{recipe,library:definitions??{},duration});
       return { isError: !result.ok, content: [{ type: 'text', text: JSON.stringify(result) }] };
     } catch (error) {
       return { isError: true, content: [{ type: 'text', text: JSON.stringify({ ok: false,

@@ -159,8 +159,8 @@ export class StudioRuntime {
   buildRecipe(input: Parameters<typeof runRecipe>[1], revision:number, dryRun?:boolean, signal?:AbortSignal) {
     return runRecipe(this.store,input,revision,dryRun,signal);
   }
-  createAssembly(recipe: MechanicalRecipe, duration: number, expectedRevision: number, parentId?: string) {
-    const { script, result } = this.api.runAssembly(recipe, duration, expectedRevision, parentId);
+  createAssembly(recipe: MechanicalRecipe, duration: number, expectedRevision: number, parentId?: string, replaceRoot?:string) {
+    const { script, result } = this.api.runAssembly(recipe, duration, expectedRevision, parentId,replaceRoot);
     if (!result.ok) return result;
     const id = (ref: { $result: number }) => {
       const value = result.result.results[ref.$result];

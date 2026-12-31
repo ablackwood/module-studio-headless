@@ -1,4 +1,4 @@
-import {arrange,layout} from '../assembly/layout';
+import { arrange, layout } from '../assembly/layout';
 import { Euler, Matrix4 } from 'three';
 import { z } from 'zod';
 import { evaluateExpression, expressionNames, validParameterName } from '../engineering/expression';
@@ -9,7 +9,9 @@ const vec = z.tuple([scalar, scalar, scalar]);
 const variables = z.record(z.string().refine(validParameterName), scalar);
 const grid = z.strictObject({ count: z.union([scalar, vec]), step: vec, take: scalar.optional() });
 const common = {
-  spread:z.tuple([z.enum(['x','y','z']),scalar,z.union([scalar,z.strictObject({gap:scalar})])]).optional(),
+  spread: z
+    .tuple([z.enum(['x', 'y', 'z']), scalar, z.union([scalar, z.strictObject({ gap: scalar })])])
+    .optional(),
   vary: z
     .record(z.string().refine(validParameterName), z.tuple([scalar, scalar]))
     .refine((x) => Object.keys(x).length <= 16, 'At most 16 variation parameters')
@@ -64,7 +66,12 @@ const part = z.strictObject({
   metalness: scalar.optional(),
 });
 const componentName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/);
-const instance = z.strictObject({ ...common, use: componentName, args: variables.optional() });
+const instance = z.strictObject({
+  ...common,
+  use: componentName,
+  frame: z.boolean().optional(),
+  args: variables.optional(),
+});
 const joint = z.strictObject({
   ...common,
   axis: vec,
@@ -74,7 +81,10 @@ const joint = z.strictObject({
 });
 const group = z.strictObject({ ...common, group: z.literal(true) });
 const nodeSchema = z.union([part, instance, joint, group]);
-export const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(nodeSchema).min(1).max(184) });
+export const component = z.strictObject({
+  inputs: variables.optional(),
+  nodes: z.array(nodeSchema).min(1).max(184),
+});
 export const procedural = z.strictObject({
   layout: layout.optional(),
   seed: z.number().int().min(0).max(4294967295).optional(),
@@ -135,21 +145,24 @@ function finish(color: z.infer<typeof part>['color'], env: Scope) {
 }
 type Placement = { env: Scope; suffix: string; offset: Triple };
 function* placements(node: Node, base: Scope): Generator<Placement> {
-  if(node.spread){
-    if(node.loop||node.grid||node.radial)throw Error('Use one pattern per node');
-    const [axis,qty,span]=node.spread,k='xyz'.indexOf(axis),n=count(value(qty,base));
-    let pitch:number;
-    if(typeof span==='object'){
-      if(!('size' in node)||node.rot||node.shape==='cone')throw Error('Gap requires an unrotated uniform part');
-      const gap=value(span.gap,base);
-      if(gap<0)throw Error('Negative gap');
-      pitch=value(node.size[k],base)+gap;
-    }else pitch=value(span,base)/Math.max(n-1,1);
-    if(!(pitch>0))throw Error('Positive spacing required');
-    for(let i=0;i<n;i++){
-      const offset:Triple=[0,0,0];
-      offset[k]=(i-(n-1)/2)*pitch;
-      yield {env:scope({i},base),suffix:String(i),offset};
+  if (node.spread) {
+    if (node.loop || node.grid || node.radial) throw Error('Use one pattern per node');
+    const [axis, qty, span] = node.spread,
+      k = 'xyz'.indexOf(axis),
+      n = count(value(qty, base));
+    let pitch: number;
+    if (typeof span === 'object') {
+      if (!('size' in node) || node.rot || node.shape === 'cone')
+        throw Error('Gap requires an unrotated uniform part');
+      const gap = value(span.gap, base);
+      if (gap < 0) throw Error('Negative gap');
+      pitch = value(node.size[k], base) + gap;
+    } else pitch = value(span, base) / Math.max(n - 1, 1);
+    if (!(pitch > 0)) throw Error('Positive spacing required');
+    for (let i = 0; i < n; i++) {
+      const offset: Triple = [0, 0, 0];
+      offset[k] = (i - (n - 1) / 2) * pitch;
+      yield { env: scope({ i }, base), suffix: String(i), offset };
     }
     return;
   }
@@ -321,6 +334,10 @@ export function compileProcedural(input: unknown): Assembly {
           if (path.length >= 8) throw Error('Component nesting exceeds 8 levels');
           items = expand(def.nodes, scope(inputs, base), [...path, node.use], address);
           if (!items.length) throw Error('Empty component: ' + node.use);
+          if (node.frame) {
+            if (items.some((n) => n.id === '$')) throw Error('Instance already has a root');
+            items = [{ id: '$', position: [0, 0, 0] }, ...items.map((n) => ({ ...n, parent: n.parent ?? '$' }))];
+          }
         } else if ('axis' in node) {
           const times = node.times;
           if (times && times.length !== node.keys.length) throw Error('Supply one time per key');
@@ -382,5 +399,5 @@ export function compileProcedural(input: unknown): Assembly {
     joints,
     ...(groups.length ? { groups } : {}),
   });
-  return spec.layout ? arrange(result,spec.layout) : result;
+  return spec.layout ? arrange(result, spec.layout) : result;
 }

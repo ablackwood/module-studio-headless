@@ -1867,18 +1867,18 @@ export class AgentSession {
     }
   }
 
-  runAssembly(recipe: MechanicalRecipe, duration: number, revision: number, parentId?: string) {
+  runAssembly(recipe: MechanicalRecipe, duration: number, revision: number, parentId?: string, replaceRoot?: string) {
     // Only schema-bounded, internally generated commands can exceed the public script limit.
     const script = assemblyScript(mechanicalRecipe.parse(recipe), duration, parentId);
     // Root + rename, 24 joints x 3, 96 parts x (5 + one material).
-    return { script, result: this.executeSteps(script.steps, revision, 650) };
+    return { script, result: this.executeSteps(script.steps, revision, 650, replaceRoot) };
   }
 
   runAgentScript(steps: readonly AgentStep[], expectedRevision?: number) {
     return this.executeSteps(steps, expectedRevision, 64);
   }
 
-  private executeSteps(steps: readonly AgentStep[], expectedRevision: number | undefined, limit: number):
+  private executeSteps(steps: readonly AgentStep[], expectedRevision: number | undefined, limit: number, replaceRoot?: string):
   AgentResult<{ appliedSteps: number; results: unknown[] }> {
     if (!Array.isArray(steps) || !steps.length) return failure('INVALID_ARGUMENT', 'An agent script needs at least one step.');
     if (steps.length > limit) return failure('INVALID_ARGUMENT', 'An agent script supports at most ' + limit + ' steps.');
@@ -1894,6 +1894,14 @@ export class AgentSession {
       this.store.execute('Agent script', draft => {
         steps.forEach((step, index) => {
           failedStep = index;
+          if (index === 0 && replaceRoot) {
+            // Reuse the root result slot. All descendant edits share the same undo transaction.
+            const root = draft.objectsById[replaceRoot];
+            if (step.operation !== 'addContainer' || root?.kind !== 'module') throw Error('Invalid rebuild root');
+            for (const child of [...root.childIds]) deleteObject(draft, child);
+            results.push(replaceRoot);
+            return;
+          }
           if (!step || typeof step.operation !== 'string' || !hasCommand(step.operation)) {
             throw new Error(`Unknown agent operation at step ${index}.`);
           }

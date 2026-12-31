@@ -1,12 +1,13 @@
+import { StudioRuntime } from '../scripts/mcp-runtime';
 import { it, expect } from 'vitest';
 import { compileProcedural } from '../src/agent/procedural';
-import type { layout } from '../src/assembly/layout';
+import type { layout as layoutSchema } from '../src/assembly/layout';
 import type { z } from 'zod';
 const nodes = [
   { id: 'axle', at: [1, 0, 0], size: [0.1, 0.1, 2] },
   { id: 'wheel', size: [1, 1, 0.3] },
 ];
-const solve = (layout: z.infer<typeof layout>) => compileProcedural({ name: 'test', nodes, layout });
+const solve = (layout: z.infer<typeof layoutSchema>) => compileProcedural({ name: 'test', nodes, layout });
 it('places named local attachment points with an offset', () => {
   const model = solve({
     pins: { 'axle.mount': [0, 0, 1] },
@@ -92,4 +93,63 @@ it('orders chained placements and rejects cycles and duplicate drivers before mu
   expect(r.parts[2].position).toEqual([1, 0, 1.15]);
   expect(() => solve({ place: { wheel: 'axle', axle: 'wheel' } })).toThrow(/cycle/);
   expect(() => solve({ place: { wheel: 'axle', 'wheel.left': 'axle' } })).toThrow(/Multiple/);
+});
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createStudioMcpServer } from '../scripts/studio-mcp';
+it('rebuilds swapped library members atomically and recomputes their dependents', async () => {
+  const runtime = new StudioRuntime(),
+    server = createStudioMcpServer(runtime, undefined, 'agent'),
+    client = new Client({ name: 'cad', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  const call = async (tool: string, args: Record<string, unknown>) => {
+    const reply = await client.callTool({ name: 'studio_call', arguments: { tool, args } });
+    return JSON.parse((reply.content as { text: string }[])[0].text);
+  };
+  try {
+    const recipe = {
+      name: 'vehicle',
+      nodes: [
+        { id: 'frontAxle', use: 'beam', frame: true },
+        { id: 'frontLeftWheel', use: 'tire', frame: true },
+      ],
+      layout: { place: { 'frontLeftWheel.hub': { to: 'frontAxle.leftMount', offset: 0.02 } } },
+    };
+    const library = { beam: { id: 'axle' }, tire: { id: 'wheel' } };
+    const created = await call('create_procedural_assembly', { recipe, library, expectedRevision: 0 });
+    expect(created).toMatchObject({ ok: true, revision: 1 });
+    const rootId = created.result.rootId;
+    const wheel = () =>
+      Object.values(runtime.agentSnapshot().project.objectsById).find((x) => x.name === 'frontLeftWheel')!;
+    expect(wheel().transform.position[2]).toBeCloseTo(-1.02);
+    const args = {
+      rootId,
+      expectedRevision: 1,
+      replace: { beam: { id: 'axle', args: { span: 3 } }, tire: { id: 'tire' } },
+    };
+    expect(await call('revise_assembly', { ...args, dryRun: true })).toMatchObject({ ok: true, revision: 1 });
+    expect(await call('revise_assembly', { ...args, replace: { beam: { id: 'missing' } } })).toMatchObject({
+      ok: false,
+    });
+    expect(wheel().transform.position[2]).toBeCloseTo(-1.02);
+    expect(await call('revise_assembly', args)).toMatchObject({ ok: true, result: { rootId }, revision: 2 });
+    expect(wheel().transform.position[2]).toBeCloseTo(-1.52);
+    expect(await call('revise_assembly', args)).toMatchObject({ code: 'STALE_REVISION' });
+    const checked = await call('inspect_assembly_clearance', {
+      recipe,
+      library,
+      checks: { pairs: [['frontAxleshaft', 'frontLeftWheelhub']] },
+    });
+    expect(checked).toMatchObject({ checked: 1 });
+    expect(runtime.createAssembly(solve({}), 3, 2, rootId).ok).toBe(true);
+    expect(await call('revise_assembly', { ...args, expectedRevision: 3 })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('outside the recipe'),
+    });
+    expect(runtime.agentSnapshot().revision).toBe(3);
+  } finally {
+    await client.close();
+  }
 });
