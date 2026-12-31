@@ -1,0 +1,65 @@
+[
+  {
+    "tool": "create_plate",
+    "args": {
+      "name": "Crew mounting plate",
+      "mm": {
+        "plateWidth": 110,
+        "plateHeight": 30,
+        "thickness": 5,
+        "pitch": 68,
+        "bore": 4.6
+      },
+      "derive": {
+        "halfPitch": "pitch / 2"
+      },
+      "size": [
+        "plateWidth",
+        "plateHeight",
+        "thickness"
+      ],
+      "holes": [
+        [
+          "left",
+          "-halfPitch",
+          "0 mm",
+          "bore"
+        ],
+        [
+          "right",
+          "halfPitch",
+          "0 mm",
+          "bore"
+        ]
+      ],
+      "expectedRevision": 0
+    }
+  },
+  {
+    "tool": "measure_body",
+    "args": {
+      "objectId": {
+        "$from": "0.result.objectId"
+      }
+    }
+  },
+  {
+    "tool": "validate_scene",
+    "args": {}
+  },
+  {
+    "tool": "save_project_file",
+    "args": {
+      "filePath": "output/plate.moduleproj"
+    }
+  },
+  {
+    "tool": "export_stl_file",
+    "args": {
+      "rootId": {
+        "$from": "0.result.exportRootId"
+      },
+      "outputPath": "output/original.stl"
+    }
+  }
+]

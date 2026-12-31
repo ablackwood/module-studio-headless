@@ -30,7 +30,10 @@ const report = {
 };
 for (const name of cases) {
   const steps = await json(join(workflows, name + '.json')).catch((error) => {
-    if (error.code !== 'ENOENT' || workflows !== join(here, 'procedural')) throw error;
+    if (error.code !== 'ENOENT') throw error;
+    if (workflows === join(here, 'cad') && ['pallet', 'excavator'].includes(name))
+      return json(join(here, 'procedural', name + '.json'));
+    if (![join(here,'cad'),join(here,'procedural')].includes(workflows)) throw error;
     return json(join(here, 'workflows', name + '.json'));
   });
   const client = new Client({ name: 'studio-bench', version: '1' });

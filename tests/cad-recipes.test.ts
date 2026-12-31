@@ -12,3 +12,9 @@ it('binds named dimensions and refuses formulas in literal inputs', () => {
   expect(() => compile(plate)).not.toThrow();
   expect(() => compile({ ...plate, mm: { ...plate.mm, width: 'height*2' } })).toThrow(/literal/);
 });
+it('resolves forward references and blocks cycles, missing dependencies and unit mistakes', () => {
+  const job = { ...plate, size: ['twice', 'height', 'depth'] };
+  expect(() => compile({ ...job, derive: { twice: 'half * 4', half: 'width/2' } })).not.toThrow();
+  for (const twice of ['twice+width', 'absent', 'width * height'])
+    expect(() => compile({ ...job, derive: { twice } })).toThrow();
+});
