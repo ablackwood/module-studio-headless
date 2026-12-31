@@ -45,3 +45,13 @@ it('explodes display copies radially and keeps original transforms', () => {
   expect(shown.children[1].position.x).toBeGreaterThan(0);
   expect(root.children[1].position.x).toBe(2);
 });
+import { cut } from '../src/visual/cut';
+it('clips transformed triangles and extracts the section contour', () => {
+  const scene = isolate(box('cube', 2));
+  const half = cut(scene, { axis: 'x', at: 2, side: 'negative' });
+  expect(new Box3().setFromObject(half.children[0]).max.x).toBeCloseTo(2);
+  const profile = cut(scene, { axis: 'x', at: 2, side: 'outline' });
+  expect(profile.children.length).toBe(1);
+  expect(picture(profile, 'right', 128).length).toBeGreaterThan(100);
+  expect(() => cut(scene, { axis: 'x', at: 8, side: 'positive' })).toThrow(/cross/);
+});
