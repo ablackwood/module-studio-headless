@@ -381,7 +381,7 @@ export function createStudioMcpServer(
         isError: true,
         content: [{ type: 'text', text: JSON.stringify({
           ok: false,
-          code: 'STUDIO_FILE_TOOL_FAILED',
+          code: error instanceof Error && error.message === 'STALE_REVISION' ? 'STALE_REVISION' : requestSignals.getStore()?.aborted ? 'CANCELLED' : 'STUDIO_FILE_TOOL_FAILED',
           error: error instanceof Error ? error.message : String(error),
         }) }],
       };
@@ -390,7 +390,7 @@ export function createStudioMcpServer(
 
   tool('create_cad_recipe',{description:'Build named native CAD features in order. Numbers are mm. One undo.',inputSchema:{recipe:recipeSchema,expectedRevision:revision,dryRun:z.boolean().optional()},annotations:edit},
    args=>invokeRuntime(rt=>rt.buildRecipe(args.recipe,args.expectedRevision,args.dryRun,requestSignals.getStore())));
-  tool('edit_cad_recipe',{description:'Replace a named feature and replay the history atomically.',inputSchema:{...editRecipe.shape,expectedRevision:revision,dryRun:z.boolean().optional()},annotations:edit},
+  tool('edit_cad_recipe',{description:'Set named inputs, replace a keyed step or append a feature. Regenerates dependent expressions and native history atomically.',inputSchema:{...editRecipe.shape,expectedRevision:revision,dryRun:z.boolean().optional()},annotations:edit},
    ({expectedRevision,dryRun,...input})=>invokeRuntime(rt=>rt.buildRecipe(input,expectedRevision,dryRun,requestSignals.getStore())));
   tool('inspect_cad_recipe',{description:'Read CAD steps and optional stable edge pairs. Use pairs for fillets or chamfers.',inputSchema:{objectId,edges:z.boolean().optional()},annotations:readOnly},
    args=>invokeRuntime(async rt=>{const snap=rt.agentSnapshot();return {revision:snap.revision,recipe:inspectRecipe(snap.project,args.objectId),...(args.edges?{edges:listRecipeEdges(snap.project,args.objectId)}:{})}}));

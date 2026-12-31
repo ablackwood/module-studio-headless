@@ -87,7 +87,12 @@ export const recipeSchema = z.strictObject({
   steps: z.array(step).min(1).max(16),
 });
 export type Recipe = z.infer<typeof recipeSchema>;
-export const editRecipe = z.strictObject({ objectId: z.string().min(1), replace: step });
+export const editRecipe = z.strictObject({
+  objectId: z.string().min(1),
+  replace: step.optional(),
+  append: step.optional(),
+  set: values.optional(),
+});
 type Step = Recipe['steps'][number];
 function dimensions(recipe: Recipe) {
   const inputs = recipe.mm ?? {},
@@ -246,6 +251,7 @@ export async function runRecipe(
   dryRun = false,
   signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   const snap = store.getSnapshot();
   if (snap.revision !== revision) throw Error('STALE_REVISION');
   const project = snap.project;
@@ -257,9 +263,20 @@ export async function runRecipe(
     geometryProtected(project, old.obj.id);
     if (old.obj.skin || old.src.faceAppearance?.length || old.src.history.length !== recipe.steps.length)
       throw Error('Detach external features or face overrides before rebuilding');
-    const at = recipe.steps.findIndex((s) => s.key === edit.replace.key);
-    if (at < 0) throw Error('Missing feature key');
-    recipe.steps[at] = edit.replace;
+    if (!edit.replace && !edit.append && !Object.keys(edit.set ?? {}).length)
+      throw Error('Supply input values, append or replace a step');
+    for (const [name, value] of Object.entries(edit.set ?? {})) {
+      if (!recipe.mm || !Object.hasOwn(recipe.mm, name)) throw Error('Unknown or derived input: ' + name);
+      recipe.mm[name] = value;
+    }
+    const change = edit.replace;
+    if (change) {
+      const at = recipe.steps.findIndex((s) => s.key === change.key);
+      if (at < 0) throw Error('Missing feature key');
+      recipe.steps[at] = change;
+    }
+    if (edit.append) recipe.steps.push(edit.append);
+    recipeSchema.parse(recipe);
   }
   if (new Set(recipe.steps.map((s) => s.key)).size !== recipe.steps.length) throw Error('Duplicate feature key');
   const read = dimensions(recipe);
@@ -276,7 +293,11 @@ export async function runRecipe(
     source = next.source;
   }
   if (!body || !root || !source) throw Error('Empty CAD recipe');
-  const final = { ...source, recipe };
+  const final = {
+    ...source,
+    recipe,
+    ...(old?.src.exportDetail ? { exportDetail: cloneDocument(old.src.exportDetail) } : {}),
+  };
   const objectId = old?.obj.id ?? body,
     exportRootId = old?.obj.parentId ?? root;
   const candidate = {

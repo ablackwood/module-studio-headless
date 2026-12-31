@@ -431,3 +431,5 @@ For `export_glb_file` pass e.g. `"options":{"profile":"game","compression":"mesh
 Meshopt requires an EXT_meshopt_compression decoder in the consuming app. Compression is lossless and skipped when the file would grow. Default exports need no additional decoder. Always use the sidecar produced with the final GLB.
 
 Read `report.efficiency` in a full reply (`full:true` on studio_call) for unique resource sizes in bytes. Original size is measured after vertex indexing and before buffer sharing. Geometry includes inverse bind matrices, animation includes timeline and key data. Each category counts shared views once. GPU geometry is an estimate based on decoded attribute and index buffers, excluding textures, driver overhead and copies. Triangles, draw calls and total file size are in the parent report.
+
+See [Editable CAD recipes](docs/cad-recipes.md) for compact plates, named dimensions and native solid feature history.

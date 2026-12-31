@@ -207,3 +207,63 @@ it('resolves named face pairs after regeneration and rejects stale or ambiguous 
   await expect(rt.buildRecipe(job({ ...box, key: 'other' }, finish), 2)).rejects.toThrow(/ambiguous/);
   expect(rt.agentSnapshot().revision).toBe(2);
 });
+import { encodeProject, decodeProject } from '../src/io/project';
+it('reopens parameterized history, regenerates dependent tools and preserves the last valid BREP on failure', async () => {
+  new StudioRuntime();
+  const store = new EditorStore();
+  const recipe = recipeSchema.parse({
+    name: 'stock',
+    mm: { span: 30, bore: 4 },
+    derive: { offset: 'span / 4', clearance: 'bore + 1 mm' },
+    steps: [
+      { ...box, size: ['span', 20, 10] },
+      { key: 'mount', kind: 'hole', entry: ['offset', 0, 5], diameter: 'clearance' },
+    ],
+  });
+  const created = await runRecipe(store, recipe, 0);
+  const objectId = created.objectId!;
+  const reopened = new EditorStore(await decodeProject(await encodeProject(store.getSnapshot().project)));
+  const update = { objectId, set: { span: 40, bore: 5 } };
+  const r = await runRecipe(reopened, update, 0);
+  expect(r.volume * 1e9).toBeCloseTo(8000 - 90 * Math.PI, 3);
+  const snap = reopened.getSnapshot();
+  expect(inspectRecipe(snap.project, objectId).mm).toEqual(update.set);
+  for (const set of [{ bore: -5 }, { offset: 4 }, { span: 'span + 1 mm' }] as Record<string, string | number>[]) {
+    await expect(runRecipe(reopened, { objectId, set }, 1)).rejects.toThrow();
+    expect(reopened.getSnapshot().project).toBe(snap.project);
+  }
+  const cancelled = new AbortController();
+  cancelled.abort();
+  await expect(runRecipe(reopened, update, 1, false, cancelled.signal)).rejects.toThrow();
+  expect(reopened.getSnapshot().project).toBe(snap.project);
+});
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createStudioMcpServer } from '../scripts/studio-mcp';
+it('creates, inspects and updates history through the agent gateway', async () => {
+  const server = createStudioMcpServer(undefined, undefined, 'agent'),
+    client = new Client({ name: 'cad', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  const call = async (tool: string, args: Record<string, unknown>) => {
+    const reply = await client.callTool({ name: 'studio_call', arguments: { tool, args } });
+    return JSON.parse((reply.content as { text: string }[])[0].text);
+  };
+  try {
+    const created = await call('create_cad_recipe', { expectedRevision: 0, recipe: job(box) });
+    expect(created).toMatchObject({ ok: true, revision: 1 });
+    const objectId = created.result.objectId;
+    const view = await call('inspect_cad_recipe', { objectId, edges: true });
+    expect(view.result.edges).toHaveLength(12);
+    const args = {
+      objectId,
+      expectedRevision: 1,
+      append: { kind: 'chamfer', key: 'breakEdge', radius: 1, edges: [view.result.edges[0].pair] },
+    };
+    expect(await call('edit_cad_recipe', args)).toMatchObject({ ok: true, revision: 2, result: { features: 2 } });
+    expect(await call('edit_cad_recipe', args)).toMatchObject({ ok: false, code: 'STALE_REVISION' });
+  } finally {
+    await client.close();
+  }
+});
