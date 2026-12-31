@@ -29,12 +29,28 @@ export function validateCadExtrusion(options: import('./types').CadExtrusionOpti
     throw new Error('End face scale must be positive and at most 100000000%.');
 }
 export function isCadPrimitive(feature: CadFeature): feature is CadPrimitive {
-  return ['box', 'cylinder', 'sphere', 'torus', 'extrude', 'revolve'].includes(feature.kind);
+  return ['box', 'cylinder', 'sphere', 'torus', 'extrude', 'revolve', 'loft', 'sweep'].includes(feature.kind);
 }
 export function validateCadPrimitive(p: CadPrimitive): void {
   if (!p || typeof p !== 'object') throw new Error('CAD primitive required.');
   if ((p.kind === 'extrude' || p.kind === 'revolve') && p.sketchId !== undefined &&
     (typeof p.sketchId !== 'string' || !p.sketchId || p.sketchId.length > 128)) throw new Error('Invalid persistent sketch ID.');
+  if (p.kind === 'loft') {
+    if (!Array.isArray(p.sections) || p.sections.length < 2 || p.sections.length > 8) throw Error('Provide 2–8 sections.');
+    p.sections.forEach(({z,points},i)=>{
+      validateCadProfile(points);
+      if (!Number.isFinite(z) || Math.abs(z)>10 || (i && z-p.sections[i-1].z < 1e-5)) throw Error('Loft elevations must increase.');
+    });
+    return;
+  }
+  if (p.kind === 'sweep') {
+    validateCadProfile(p.points);
+    if (!Array.isArray(p.path) || p.path.length<2 || p.path.length>16 ||
+        p.path.some(v=>!Array.isArray(v)||v.length!==3||v.some(n=>!Number.isFinite(n)||Math.abs(n)>10)) ||
+        p.path[0].some(Boolean) || p.path[1][0] || p.path[1][1]) throw Error('Start sweep at origin along Z.');
+    for(let i=1;i<p.path.length;i++) dimension(Math.hypot(...p.path[i].map((n,k)=>n-p.path[i-1][k])));
+    return;
+  }
   if (p.kind === 'box') {
     if (!Array.isArray(p.dimensions) || p.dimensions.length !== 3) throw new Error('CAD box dimensions required.');
     p.dimensions.forEach(dimension);

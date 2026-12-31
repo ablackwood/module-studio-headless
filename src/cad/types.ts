@@ -21,6 +21,8 @@ export interface CadExtrusionOptions {
   endScale?: number;
 }
 export type CadPrimitive =
+  | { kind: 'loft'; sections: { z: number; points: SketchPoint[] }[] }
+  | { kind: 'sweep'; points: SketchPoint[]; path: Vec3[] }
   | { kind: 'box'; dimensions: Vec3 }
   | { kind: 'cylinder'; radius: number; height: number }
   | { kind: 'sphere'; radius: number }

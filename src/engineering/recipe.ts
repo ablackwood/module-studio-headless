@@ -15,7 +15,27 @@ const values = z.record(identifier, dim);
 const key = { key: identifier };
 const block = z.strictObject({ ...key, kind: z.literal('box'), size: xyz });
 const cylinder = z.strictObject({ ...key, kind: z.literal('cylinder'), diameter: dim, height: dim });
-const step = z.union([block, cylinder]);
+const points = z
+  .array(z.tuple([dim, dim]))
+  .min(3)
+  .max(64);
+const extrude = z.strictObject({ ...key, kind: z.literal('extrude'), points, depth: dim });
+const revolve = z.strictObject({
+  ...key,
+  kind: z.literal('revolve'),
+  points,
+  degrees: z.number().positive().max(360),
+});
+const loft = z.strictObject({
+  ...key,
+  kind: z.literal('loft'),
+  sections: z
+    .array(z.strictObject({ z: dim, points }))
+    .min(2)
+    .max(8),
+});
+const sweep = z.strictObject({ ...key, kind: z.literal('sweep'), points, path: z.array(xyz).min(2).max(16) });
+const step = z.union([block, cylinder, extrude, revolve, loft, sweep]);
 export const recipeSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   mm: values.optional(),
@@ -53,6 +73,17 @@ function dimensions(recipe: Recipe) {
   return read;
 }
 function feature(s: Step, read: ReturnType<typeof dimensions>, prior?: CadSource): CadFeature {
+  const profile = (pts: z.infer<typeof points>) => pts.map(([x, y]): [number, number] => [read(x), read(y)]);
+  if (s.kind === 'extrude') return { kind: 'extrude', profile: profile(s.points), depth: read(s.depth) };
+  if (s.kind === 'revolve') return { kind: 'revolve', profile: profile(s.points), angle: s.degrees };
+  if (s.kind === 'loft')
+    return { kind: 'loft', sections: s.sections.map((v) => ({ z: read(v.z), points: profile(v.points) })) };
+  if (s.kind === 'sweep')
+    return {
+      kind: 'sweep',
+      points: profile(s.points),
+      path: s.path.map((v) => v.map(read) as [number, number, number]),
+    };
   if (s.kind === 'box') return { kind: 'box', dimensions: s.size.map(read) as [number, number, number] };
   return { kind: 'cylinder', radius: read(s.diameter) / 2, height: read(s.height) };
 }

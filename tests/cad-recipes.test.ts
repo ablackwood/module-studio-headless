@@ -73,3 +73,65 @@ it('rebuilds by key and keeps identity through edits, rejection and undo', async
   store.undo();
   expect(inspectRecipe(rt.agentSnapshot().project, objectId).steps[0]).toEqual(box);
 });
+it('builds solid profile extrusions, revolutions, sweeps and lofts', async () => {
+  const points = [
+    [-2, -2],
+    [2, -2],
+    [2, 2],
+    [-2, 2],
+  ];
+  const rt = new StudioRuntime();
+  for (const [spec, volume] of [
+    [{ kind: 'extrude', points, depth: 20 }, 320],
+    [
+      {
+        kind: 'revolve',
+        points: [
+          [1, 0],
+          [3, 0],
+          [3, 5],
+          [1, 5],
+        ],
+        degrees: 360,
+      },
+      40 * Math.PI,
+    ],
+    [
+      {
+        kind: 'sweep',
+        points,
+        path: [
+          [0, 0, 0],
+          [0, 0, 20],
+          [10, 0, 20],
+        ],
+      },
+      480,
+    ],
+    [
+      {
+        kind: 'loft',
+        sections: [
+          { z: 0, points },
+          { z: 10, points: points.map((v) => v.map((x) => x * 2)) },
+        ],
+      },
+      1120 / 3,
+    ],
+  ] as const)
+    expect((await rt.buildRecipe(job({ ...spec, key: 'main' }), 0, true)).volume * 1e9).toBeCloseTo(volume, 3);
+  await expect(
+    rt.buildRecipe(
+      job({
+        kind: 'sweep',
+        key: 'bad',
+        points,
+        path: [
+          [0, 0, 0],
+          [1, 2, 3],
+        ],
+      }),
+      0,
+    ),
+  ).rejects.toThrow(/origin/);
+});

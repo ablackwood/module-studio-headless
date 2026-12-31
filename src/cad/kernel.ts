@@ -40,6 +40,21 @@ function extrudeSketch(sketch: cad.Sketch | cad.CompoundSketch, p: Extract<CadPr
   } finally { face.delete(); }
 }
 function primitive(p: CadPrimitive): cad.Shape3D {
+  if (p.kind === 'loft' || p.kind === 'sweep') {
+    const resources: { delete(): void }[] = [];
+    function track<T extends {delete():void}>(obj:T) { resources.push(obj); return obj; }
+    const wire = (points: [number,number][], z: number) => {
+      const draw = new cad.Sketcher('XY', mm(z)).movePointerTo(points[0].map(mm) as [number,number]);
+      for (const pt of points.slice(1)) draw.lineTo(pt.map(mm) as [number,number]);
+      return track(draw.close()).wire;
+    };
+    try {
+      if (p.kind === 'loft') return cad.loft(p.sections.map(s => wire(s.points,s.z)), { ruled: true });
+      const path = p.path.map(v => v.map(mm) as [number,number,number]);
+      const spine = track(cad.assembleWire(path.slice(1).map((end,i)=>track(cad.makeLine(path[i],end)))));
+      return cad.genericSweep(wire(p.points,0),spine,{transitionMode:'right'});
+    } finally { for (const obj of resources.reverse()) obj.delete(); }
+  }
   if (p.kind === 'box') {
     const [x, y, z] = p.dimensions.map(mm);
     return cad.makeBox([-x / 2, -y / 2, -z / 2], [x / 2, y / 2, z / 2]);
