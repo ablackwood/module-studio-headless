@@ -176,3 +176,21 @@ it('retains analytic edge finishes, open shells and tapered extrusions', async (
   ).toBeCloseTo(280 / 3, 3);
   await expect(volume(box, { key: 'bad', kind: 'shell', open: '+z', wall: 14 })).rejects.toThrow();
 });
+it('cuts through, blind and seated holes and builds matching plain shank fasteners', async () => {
+  const rt = new StudioRuntime();
+  const hole = { kind: 'hole', key: 'mount', diameter: 4, entry: [0, 0, 5] };
+  const volume = async (...steps: unknown[]) => (await rt.buildRecipe(job(...steps), 0, true)).volume * 1e9;
+  expect(await volume(box, hole)).toBeCloseTo(6000 - Math.PI * 40, 3);
+  expect(await volume(box, { ...hole, depth: 5 })).toBeCloseTo(6000 - Math.PI * 20, 3);
+  expect(await volume(box, { ...hole, seat: { kind: 'counterbore', diameter: 8, depth: 2 } })).toBeCloseTo(
+    6000 - Math.PI * 64,
+    3,
+  );
+  expect(await volume(box, { ...hole, seat: { kind: 'countersink', diameter: 8, depth: 2 } })).toBeCloseTo(
+    6000 - Math.PI * (32 + 56 / 3),
+    3,
+  );
+  expect(
+    await volume({ kind: 'fastener', key: 'bolt', diameter: 4, length: 10, headDiameter: 8, headHeight: 2 }),
+  ).toBeCloseTo(Math.PI * 72, 3);
+});

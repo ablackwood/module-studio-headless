@@ -62,7 +62,24 @@ const rounding = {
 const fillet = z.strictObject({ ...rounding, kind: z.literal('fillet') });
 const chamfer = z.strictObject({ ...rounding, kind: z.literal('chamfer') });
 const shell = z.strictObject({ ...key, kind: z.literal('shell'), wall: dim, open: z.enum(['+z', '-z']) });
-const step = z.union([primitive, booleanStep, fillet, chamfer, shell]);
+const seat = z.strictObject({ kind: z.enum(['counterbore', 'countersink']), diameter: dim, depth: dim });
+const hole = z.strictObject({
+  ...key,
+  kind: z.literal('hole'),
+  diameter: dim,
+  entry: xyz,
+  depth: dim.optional(),
+  seat: seat.optional(),
+});
+const fastener = z.strictObject({
+  ...key,
+  kind: z.literal('fastener'),
+  diameter: dim,
+  length: dim,
+  headDiameter: dim,
+  headHeight: dim,
+});
+const step = z.union([hole, fastener, primitive, booleanStep, fillet, chamfer, shell]);
 export const recipeSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   mm: values.optional(),
@@ -100,6 +117,53 @@ function dimensions(recipe: Recipe) {
   return read;
 }
 function feature(s: Step, read: ReturnType<typeof dimensions>, prior?: CadSource): CadFeature {
+  if (s.kind === 'hole' || s.kind === 'fastener') {
+    const r = read(s.diameter) / 2;
+    if (!(r >= 0.000005)) throw Error('Positive shank diameter required');
+    if (s.kind === 'fastener') {
+      if (prior) throw Error('Make a fastener as a standalone solid');
+      const l = read(s.length),
+        R = read(s.headDiameter) / 2,
+        h = read(s.headHeight);
+      if (!(l > 0 && R > r && h > 0)) throw Error('Invalid head or shank dimensions');
+      return {
+        kind: 'revolve',
+        angle: 360,
+        profile: [
+          [0, -l],
+          [r, -l],
+          [r, 0],
+          [R, 0],
+          [R, h],
+          [0, h],
+        ],
+      };
+    }
+    if (!prior) throw Error('Hole needs a preceding solid');
+    const position = s.entry.map(read) as [number, number, number];
+    const overshoot = 0.0001;
+    let bottom = Infinity;
+    for (let i = 2; i < prior.display.positions.length; i += 3)
+      bottom = Math.min(bottom, prior.display.positions[i]);
+    const depth = s.depth === undefined ? position[2] - bottom + overshoot : read(s.depth);
+    if (!(depth > 0)) throw Error('Positive hole depth required');
+    const profile: [number, number][] = [
+      [0, -depth],
+      [r, -depth],
+    ];
+    let top = r;
+    if (s.seat) {
+      const R = read(s.seat.diameter) / 2,
+        h = read(s.seat.depth);
+      if (!(R > r && h > 0 && h < depth)) throw Error('Seat must be wider and shallower than the hole');
+      profile.push([r, -h]);
+      if (s.seat.kind === 'counterbore') profile.push([R, -h]);
+      else profile.push([R, 0]);
+      top = R;
+    }
+    profile.push([top, overshoot], [0, overshoot]);
+    return { kind: 'boolean', operation: 'subtract', tool: { kind: 'revolve', angle: 360, profile }, position };
+  }
   if (s.kind === 'shell') {
     const base = prior?.history[0].feature;
     if (!base || prior!.history.length !== 1 || (base.kind !== 'box' && base.kind !== 'cylinder'))
