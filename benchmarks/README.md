@@ -135,3 +135,15 @@ Phase 7 uses the rigging directory with STUDIO_BENCH_PROFILE=batch. Run both the
 For Phase 8 use the same rigging workflows and batch profile as Phase 7. Set STUDIO_BENCH_QA=1 for both the five-case run and loader run. This writes quality.json alongside checks.json after the standard assertions. The companion audit runs locally without additional model calls. The historical replay metric continues to count the same verification fields. Quality report payloads and companion execution time are excluded. Motion envelopes use rounded Phase 7 extents and collision checks cover selected pairs. These are regression checks, not independent design specifications.
 
 Phase 9 sets STUDIO_BENCH_VISUAL=1 together with STUDIO_BENCH_QA=1 on both Phase 8 commands. A local pass writes visual.json and visual/ containing an offline four-view inspection page and a targeted PNG per model. These artifacts are separate from the original previews and replay token metric. The revision difference compares the original and edited plate within the same run.
+
+### Receipt comparison
+
+Run from the root with a fresh output directory for each command. Repeat three times. Use the Phase 10 rigging workflows for both groups.
+
+```sh
+export STUDIO_BENCH_PROFILE=receipt STUDIO_BENCH_QA=1 STUDIO_BENCH_VISUAL=1 STUDIO_BENCH_GAME=1
+node --import tsx benchmarks/run.mjs output/six-1 benchmarks/rigging
+node --import tsx benchmarks/run.mjs output/loader-1 benchmarks/rigging loader
+```
+
+The profile changes only the wire format of studio_batch. Score the recorded operation inputs and replies with the same output-directory normalization and verification tokens as batch. Count catalog tokens separately. Keep the same validation and expected failure steps. The optional local checks and game exports do not contribute to the modeling score. See [receipt semantics](../docs/receipts.md).

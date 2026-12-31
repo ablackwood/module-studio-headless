@@ -19,8 +19,9 @@ await mkdir(out);
 const enc = getEncoding('o200k_base');
 const count = (x) => enc.encode(JSON.stringify(x), [], []).length;
 const profile = process.env.STUDIO_BENCH_PROFILE || 'classic';
-assert(['classic', 'compact', 'agent', 'batch'].includes(profile));
-const agent = profile === 'agent' || profile === 'batch';
+assert(['classic', 'compact', 'agent', 'batch', 'receipt'].includes(profile));
+const receipts = profile === 'receipt';
+const agent = receipts || profile === 'agent' || profile === 'batch';
 const report = {
   version: 1,
   engine: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
@@ -74,20 +75,25 @@ for (const name of cases) {
     }
     const ready = performance.now();
     let calls = 0;
-    if (profile === 'batch') {
+    if (receipts || profile === 'batch') {
       // The plate's intentional rejection terminates one sequence. Inspect afterwards.
       const stop = steps.findIndex((s) => s.expectError);
       const groups = stop < 0 ? [steps] : [steps.slice(0, stop + 1), steps.slice(stop + 1)];
       for (const group of groups.filter((g) => g.length)) {
         const offset = results.length;
-        const payload = { mode: 'sequence', steps: group.map(({ tool, args = {} }) => ({ tool, args })) };
+        const payload = {
+          mode: receipts ? 'receipt' : 'sequence',
+          steps: group.map(({ tool, args = {} }) => receipts ? [tool, args] : { tool, args }),
+        };
         const wire = JSON.parse(JSON.stringify(payload), (key, v) => {
           if (v?.$from && offset) return v.$from.split('.').reduce((a, k) => a[k], results);
           return v;
         });
-        for (const step of wire.steps)
+        for (const step of wire.steps) {
+          const args = receipts ? step[1] : step.args;
           for (const key of ['filePath', 'outputPath'])
-            if (step.args[key]) step.args[key] = resolve(out, step.args[key]);
+            if (args[key]) args[key] = resolve(out, args[key]);
+        }
         const start = performance.now();
         const reply = await measuredCall({ name: 'studio_batch', arguments: wire }, undefined, {
           timeout: 120000,
@@ -103,7 +109,7 @@ for (const name of cases) {
         assert.equal(rows.length, group.length);
         const images = reply.content.filter((b) => b.type === 'image').length;
         assert.equal(reply.content.length, 1 + images);
-        const request = count({ tool: 'studio_batch', args: payload });
+        const request = receipts ? recorded.at(-1).input : count({ tool: 'studio_batch', args: payload });
         const response = count(
           JSON.parse(JSON.stringify(data, (_, v) => (typeof v === 'string' ? v.replaceAll(out, '<run>') : v))),
         );
