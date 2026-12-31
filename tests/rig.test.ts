@@ -83,3 +83,63 @@ it('includes off-grid peaks in sampled bounds and detects intermediate collision
   expect(r.max[2]).toBeCloseTo(2.05);
   expect(inspectMotion(m, { exclude: [['stop', 'rodMesh']] }).total).toBe(0);
 });
+import { RigController } from '../src/rig/runtime';
+import { StudioRuntime } from '../scripts/mcp-runtime';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createStudioMcpServer } from '../scripts/studio-mcp';
+it('targets a bucket and resets manual controls without scene edits', () => {
+  const m = rig([
+    ...joint('slew', 45, { axis: 'y' }),
+    ...joint('boom', 10, { parent: 'slew' }),
+    ...joint('stick', 20, { parent: 'boom', at: [1, 0, 0] }),
+    ...joint('curl', -90, { parent: 'stick' }),
+  ]);
+  const c = new RigController(m, {}, { shoulder: 'boom', elbow: 'stick', slew: 'slew', tip: [1, 0], branch: -1 });
+  const v = c.setBucketTarget(0, 1, -1).setBucketCurl(0.8).sample(0);
+  expect(v).toMatchObject({ slew: 90, curl: -72 });
+  expect(v.boom).toBeCloseTo(90);
+  expect(v.stick).toBeCloseTo(-90);
+  expect(c.setSlewAngle(45).sample(0).slew).toBe(45);
+  expect(c.reset().sample(0).curl).toBe(0);
+});
+it('recomputes hydraulic constraints after a live override', () => {
+  const spec = {
+    rams: [{ base: 'base', slide: 'rod', target: 'boom', pin: [1, 0, 0] as [number, number, number], stroke: 1 }],
+  };
+  const m = rig(
+    [
+      ...joint('boom', 30),
+      ...joint('base', 'auto', { at: [0, -1, 0] }),
+      ...joint('rod', 'auto', { parent: 'base', axis: [Math.SQRT1_2, Math.SQRT1_2, 0], motion: 'translate' }),
+    ],
+    { rig: spec },
+  );
+  const c = new RigController(m, spec);
+  expect(c.setJoint('boom', 30).sample(0).rod).toBeCloseTo(Math.sqrt(3) - Math.sqrt(2), 5);
+  expect(() => c.setJoint('rod', 0.1)).toThrow(/Dependent/);
+});
+it('samples linked motion and inspects bounds via the compact agent gateway', async () => {
+  const runtime = new StudioRuntime(),
+    server = createStudioMcpServer(runtime, undefined, 'agent'),
+    client = new Client({ name: 'rig', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  try {
+    const recipe = {
+      name: 'test',
+      nodes: [...joint('a', 30), ...joint('b')],
+      rig: { links: { b: { from: 'a', ratio: -2 } } },
+    };
+    const call = async (tool: string, args = {}) => {
+      const reply = await client.callTool({ name: 'studio_call', arguments: { tool, args: { recipe, ...args } } });
+      return JSON.parse((reply.content as { text: string }[])[0].text);
+    };
+    expect(await call('sample_rig', { time: 0, values: { a: 20 } })).toMatchObject({ a: 20, b: -40 });
+    expect(await call('inspect_rig_motion')).toMatchObject({ samples: 17 });
+    expect(runtime.agentSnapshot().revision).toBe(0);
+  } finally {
+    await client.close();
+  }
+});

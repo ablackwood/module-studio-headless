@@ -441,3 +441,5 @@ See [Editable CAD recipes](docs/cad-recipes.md) for compact plates, named dimens
 ## Assembly positioning
 
 [Attach components, distribute rows, check motion clearance and revise an assembly](docs/assembly.md).
+
+[Phase 7 rigging guide](docs/rigging.md) covers driven joints, hydraulic and vehicle motion, sampled collision checks and runtime controls.

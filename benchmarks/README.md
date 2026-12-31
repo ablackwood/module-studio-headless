@@ -129,3 +129,5 @@ The six-second cycle has 74 bodies, four rolling wheels, a 22° steering hinge, 
 Pair trial numbers with the archived five-case runs, then select the median by combined replay cost. Select the standalone loader median separately. Keep catalog counts and overlapping wall times separate from token scores.
 
 The Phase 6 workflows use centered distribution on the pallet, excavator and loader. Run the five original cases with `STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/assembly1 benchmarks/assembly` and the loader with `STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/loader6 benchmarks/assembly loader`.
+
+Phase 7 uses the rigging directory with STUDIO_BENCH_PROFILE=batch. Run both the default five and the separate loader case with fresh output paths. Plate creation, revision, pallet and lift reuse the Phase 6 inputs. Excavator and loader use principal axes and the loader derives both cylinder tracks from boom pins. The replay measures scripted text tokens. Other rig controls have separate regression coverage.

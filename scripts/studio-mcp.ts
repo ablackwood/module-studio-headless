@@ -1,3 +1,4 @@
+import {RigController,instant,controls} from '../src/rig/runtime';
 import {inspection,inspectMotion} from '../src/rig/inspect';
 import {AssemblyPlans} from '../src/assembly/rebuild';
 import {clearance,checkOptions} from '../src/assembly/clearance';
@@ -457,6 +458,14 @@ export function createStudioMcpServer(
     description:'Sample the motion envelope and collisions at all keys plus evenly spaced poses. Conservative for non-box parts. Gaps between samples are unchecked.',
     inputSchema:{recipe:procedural,library:imports.optional(),checks:inspection.optional()},annotations:readOnly
   },async ({recipe,library:definitions,checks})=>componentReply(()=>inspectMotion(library.assembly(recipe,definitions),checks)));
+  tool('sample_rig',{
+    description:'Sample a normalized pose with optional independent joint overrides. Returns degrees and meters by joint ID. No scene edits.',
+    inputSchema:{recipe:procedural,library:imports.optional(),time:instant,values:controls.optional()},annotations:readOnly
+  },async ({recipe,library:definitions,time,values})=>componentReply(()=>{
+    const controller=new RigController(library.assembly(recipe,definitions),recipe.rig);
+    for(const [id,value] of Object.entries(values??{}))controller.setJoint(id,value);
+    return controller.sample(time);
+  }));
   tool('inspect_assembly_clearance',{
     description:'Check procedural part pairs at normalized poses. Box overlaps are confirmed, other bounds conflicts are possible. No scene changes.',
     inputSchema:{recipe:procedural,library:imports.optional(),checks:checkOptions.optional()},annotations:readOnly
