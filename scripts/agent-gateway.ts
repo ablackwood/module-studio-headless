@@ -4,7 +4,7 @@ import type { StudioRuntime } from './mcp-runtime';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { compactReply } from './agent-replies';
+import { compactReply, guidance } from './agent-replies';
 
 type Operation = {
   description: string;
@@ -49,7 +49,7 @@ function json(data: unknown, isError = false): CallToolResult {
   return { isError, content: [{ type: 'text', text: JSON.stringify(data) }] };
 }
 function fail(code: string, error: string) {
-  return json({ ok: false, code, error }, true);
+  return json({ ok: false, code, error: error.slice(0, 420), hint: guidance(code) }, true);
 }
 
 export class AgentGateway {
@@ -100,8 +100,27 @@ export class AgentGateway {
       return fail('UNKNOWN_ALIAS', 'Use studio_alias to list or bind object aliases.');
     }
     const parsed = await op.schema.safeParseAsync(resolved);
-    if (!parsed.success) return fail('INVALID_ARGUMENTS', parsed.error.message);
-    const reply = await op.call(parsed.data, signal);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      if (input.full) return json({ ok: false, code: 'INVALID_ARGUMENTS', issues: parsed.error.issues }, true);
+      return json(
+        {
+          ok: false,
+          code: 'INVALID_ARGUMENTS',
+          error: issue.message.slice(0, 300),
+          details: { path: issue.path.join('.') || 'args', issueCount: parsed.error.issues.length },
+          hint: guidance('INVALID_ARGUMENTS'),
+        },
+        true,
+      );
+    }
+    let reply;
+    try {
+      signal.throwIfAborted();
+      reply = await op.call(parsed.data, signal);
+    } catch (e) {
+      return fail(signal.aborted ? 'CANCELLED' : 'ENGINE_ERROR', e instanceof Error ? e.message : String(e));
+    }
     this.current();
     return input.full ? reply : compactReply(input.tool, reply);
   }

@@ -351,6 +351,45 @@ textures, translucent materials or character clips.
 Use `measure_body` for dimensions. `examples/bushing.json` demonstrates a
 revolved profile with a 16 mm through-hole and a four-view inspection sheet.
 
+## Phase 1 agent profile
+
+Run `node bin/mcp.mjs --agent` over stdio. With no flags the original named tools and full results remain available. `--compact` keeps those named tools with smaller replies. Configure the flag on the MCP server, not on the batch CLI. The original CLI and cloud job interfaces are unchanged.
+
+The six entry points in agent mode are:
+
+| Tool | Usage |
+| --- | --- |
+| studio_discover | Search names and descriptions with `{"query":"plate"}` or get one input schema with `{"tool":"create_parametric_part"}`. |
+| studio_call | Call an operation using `{"tool":"studio_session_status","args":{}}`. Compact results summarize selected high-volume operations. Set `full:true` on the original call when you need every field. |
+| studio_alias | Set a map of object aliases at the current revision. Pass an empty object to list them. Use null to remove a binding. |
+| studio_session | Use `{"action":"save","expectedRevision":1,"filePath":"/tmp/example.studio-session"}` for a new checkpoint. Resume with `action:"resume"` and the receiving process's current revision. |
+| studio_batch | Run up to 64 synchronous batchable operations atomically, or sequence up to 64 named tool calls. |
+| studio_changes | Request net changes with `{"sinceRevision":1}`. For additional pages pass nextOffset as offset and pin atRevision to the first response revision. |
+
+Use absolute local paths. Check session status and save existing work before replacing a project. Checkpoints preserve the native project and up to 256 object aliases. They exclude undo history, temporary CAD analysis handles, in-flight jobs and prior save paths. Resume replaces the project, advances the receiving revision and invalidates prior change history. Only the eight latest observed revisions of this project are retained for deltas. A changed source or engineering table may affect a mesh without changing its object record. Reinspect dependencies when needed.
+
+Example atomic `studio_batch` for a fresh project:
+
+```json
+{"mode":"atomic","expectedRevision":0,"steps":[
+  {"operation":"addContainer","args":{"kind":"module"}},
+  {"operation":"addPreset","args":{"preset":"box","parentId":{"$result":0}}}
+]}
+```
+
+Then call `studio_batch` in sequence mode:
+
+```json
+{"mode":"sequence","steps":[
+  {"tool":"list_objects","args":{"kind":"mesh"}},
+  {"tool":"get_object","args":{"id":{"$from":"0.result.0.id"}}}
+]}
+```
+
+Use the returned ID with `studio_alias` as `{"set":{"part":"<id>"},"expectedRevision":1}`. Then `studio_call` accepts `{"tool":"get_object","args":{"id":{"$alias":"part"}}}`. Aliases are scoped to a live project. A regular project open resets aliases. A session resume restores saved aliases.
+
+Sequence references use earlier returned fields, including the result wrapper. Specify full on a step if a later reference needs omitted fields. Each write still uses its own revision guard. A sequence stops on failure and reports the zero-based failedStep, prior results and failure. Earlier edits and file writes remain. Atomic mode uses the existing run_script transaction with one undo and excludes native workers and files. Inspect the revision and existing outputs before retrying a failed or cancelled workflow.
+
 ## Connect an MCP client
 
 Replace the example path with your absolute checkout path. Start Node directly;

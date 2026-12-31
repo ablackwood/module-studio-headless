@@ -164,3 +164,28 @@ it('isolates change pages by revision, returns no unchanged items and invalidate
     await client.close();
   }
 });
+
+it('reports concise field paths and keeps full errors available', async () => {
+  const { client, call } = await agent();
+  try {
+    const err = await call('new_project', { name: 42 });
+    expect(err).toMatchObject({
+      ok: false,
+      code: 'INVALID_ARGUMENTS',
+      details: { path: 'name' },
+      hint: expect.stringContaining('studio_discover'),
+    });
+    const full = await call('new_project', { name: 42 }, { full: true });
+    expect(full.issues[0].path).toEqual(['name']);
+    const stale = await call('run_operation', {
+      operation: 'addContainer',
+      args: { kind: 'module' },
+      expectedRevision: 9,
+    });
+    expect(stale.ok).toBe(false);
+    expect(stale.hint).toBeTruthy();
+    expect((await call('studio_session_status')).revision).toBe(0);
+  } finally {
+    await client.close();
+  }
+});

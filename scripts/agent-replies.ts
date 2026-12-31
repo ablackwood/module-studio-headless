@@ -10,10 +10,56 @@ function pick(value: Fields, keys: string) {
   );
 }
 
+export function guidance(code: string) {
+  switch (code) {
+    case 'STALE_REVISION':
+    case 'REVISION_CONFLICT':
+      return 'Read studio_session_status and reconcile edits before retrying.';
+    case 'UNKNOWN_TOOL':
+    case 'INVALID_ARGUMENTS':
+      return 'Use studio_discover to check the tool and its input schema.';
+    case 'UNKNOWN_OBJECT':
+    case 'UNKNOWN_ALIAS':
+      return 'Check list_objects and studio_alias for current IDs.';
+    case 'HOLE_OUTSIDE_PLATE':
+      return 'Reduce the center offset or enlarge the plate, then dry-run the edit.';
+    case 'CANCELLED':
+      return 'Check the current revision and output files before retrying.';
+    case 'STUDIO_FILE_TOOL_FAILED':
+      return 'Check the absolute path, extension and overwrite settings.';
+    case 'SESSION_FAILED':
+      return 'Check the checkpoint path. Save to a new .studio-session file.';
+    case 'STEP_FAILED':
+      return 'Check earlier results and the failing step before continuing.';
+    default:
+      return 'Inspect the reported field and current state before retrying.';
+  }
+}
+
+function diagnostic(reply: CallToolResult) {
+  const first = reply.content[0];
+  if (first?.type !== 'text') return reply;
+  let d;
+  try {
+    d = JSON.parse(first.text);
+  } catch {
+    return reply;
+  }
+  if (!d?.code) return reply;
+  const shortened = { ...d, error: String(d.error ?? d.code).slice(0, 420), hint: guidance(d.code) };
+  if (Array.isArray(d.issues) && d.issues.length > 3) {
+    shortened.issues = d.issues.slice(0, 3);
+    shortened.issueCount = d.issues.length;
+  }
+  // Retain machine-readable details, repair tokens and paths. Never re-run a failed edit for details.
+  return { ...reply, content: [{ ...first, text: JSON.stringify(shortened) }, ...reply.content.slice(1)] };
+}
+
 // Project known result shapes only. Never drop images, errors or unfamiliar results.
 export function compactReply(name: string, reply: CallToolResult): CallToolResult {
   const first = reply.content[0];
-  if (first?.type !== 'text' || reply.isError) return reply;
+  if (reply.isError) return diagnostic(reply);
+  if (first?.type !== 'text') return reply;
   let data;
   try {
     data = JSON.parse(first.text);

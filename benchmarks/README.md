@@ -98,3 +98,16 @@ Three consecutive runs passed all five cases. Each row is the median for that ca
 | Total | 7,827 | 23,534 | 31,361 | 44 | 7 | 16,666 |
 
 The three GLBs passed validation with zero reported warnings. The 81-body pallet used 972 triangles, the lift 1,396 and the excavator 1,956. Maximum pin error was 0.07643 mm. The excavator's largest measured tracking error was 0.00012 mm. These numbers are reproducibility checks for the supplied simplified rigs.
+
+## Phase 1 replay
+
+Use STUDIO_BENCH_PROFILE=classic (default), compact (same tools with smaller responses), agent (one studio_call per operation), or batch (studio_batch sequences). Keep the five workflows unchanged.
+
+```sh
+STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/phase1-a
+STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/phase1-b
+STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/phase1-c
+node --import tsx benchmarks/compare.mjs output/phase1-a output/phase1-b output/phase1-c
+```
+
+The batch profile uses six MCP calls across 44 operations. The plate rejection intentionally stops one sequence. The last inspection runs separately. Each transport cost is recorded on its first trace entry. The verifier checks each operation and the independently reloaded outputs. As in the original baseline, requests count authored JSON with portable paths and references, before client expansion. Replies normalize the output directory. Catalog and image costs are separate. Fixed workflows already know tool names. No schema lookups, session checkpoints, deltas or alias declarations are required for this replay. Test those behaviors with npm test. Do not infer total live agent costs from these numbers.
