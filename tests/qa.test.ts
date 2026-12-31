@@ -65,3 +65,11 @@ it('samples off-grid peaks, flags envelope exits and preserves rest pose', () =>
   expect(result.issues[0].code).toBe('outside');
   expect(root.children[0].position.x).toBe(0);
 });
+import { manufacture } from '../src/qa/print';
+it('screens printer limits, shell count and sampled wall thickness', () => {
+  const m = box('plate');
+  m.scale.y = 0.002;
+  const r = manufacture(bodies(m), 2, { build: [0.5, 0.1, 1], minWall: 0.003, singleShell: true });
+  expect(r.map((f) => f.code)).toEqual(['shells', 'build.x', 'thinWall']);
+  expect(r[2].actual).toBeCloseTo(0.002);
+});
