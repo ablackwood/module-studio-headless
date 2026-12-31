@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { compileProcedural, component, procedural, type Node } from '../agent/procedural';
 export const name = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/);
+export const searchInput = z.strictObject({
+  query: z.string().trim().max(100).optional(),
+  family: name.optional(),
+  offset: z.number().int().nonnegative().optional(),
+  limit: z.number().int().min(1).max(24).optional(),
+  detail: z.boolean().optional(),
+});
 const params = z.record(name, z.number().finite());
 export const request = z.strictObject({ id: name, args: params.optional() });
 export const imports = z.record(name, request).refine((m) => Object.keys(m).length <= 32, 'At most 32 imports');
@@ -20,6 +27,29 @@ export interface Entry {
   build: (args: Record<string, number>) => Node[];
 }
 export class ComponentLibrary {
+  search(input: z.infer<typeof searchInput> = {}) {
+    const { query = '', family, offset = 0, limit = 8, detail = false } = searchInput.parse(input);
+    const words = query.toLowerCase().split(/[\s-]+/);
+    const results = [...this.entries.values()]
+      .filter(
+        (e) =>
+          (!family || e.family === family) &&
+          words.every((w) => (e.id + ' ' + e.family + ' ' + e.description).toLowerCase().includes(w)),
+      )
+      .sort((a, b) => Number(b.id === query) - Number(a.id === query) || a.id.localeCompare(b.id));
+    const items = results
+      .slice(offset, offset + limit)
+      .map((e) => ({
+        id: e.id,
+        family: e.family,
+        ...(detail || query === e.id ? { description: e.description, defaults: { ...e.defaults } } : {}),
+      }));
+    return {
+      total: results.length,
+      items,
+      ...(offset + items.length < results.length ? { next: offset + items.length } : {}),
+    };
+  }
   private entries = new Map<string, Entry>();
   private definitions = new Map<string, Manifest>();
   register(data: Manifest) {

@@ -73,3 +73,12 @@ it('validates custom definitions before registration and reuses exported data in
   expect(b.compile({ id: 'spacer' }).parts[0].dimensions).toEqual([0.3, 0.1, 0.15]);
   expect(a.compile({ id: 'spacer', args: { width: 0.8 } }).parts[0].dimensions).toEqual([0.8, 0.1, 0.4]);
 });
+it('pages compact results and exposes default dimensions on demand', () => {
+  const page = lib.search({ limit: 2 });
+  expect(page.next).toBe(2);
+  expect(page.items[0]).not.toHaveProperty('defaults');
+  expect(lib.search({ offset: page.next }).items[0]).toEqual(lib.search().items[2]);
+  expect(lib.search({ query: 'hydraulic-cylinder' }).items[0].defaults?.stroke).toBe(0.4);
+  expect(lib.search({ query: 'rod', family: 'vehicle' }).total).toBeGreaterThan(0);
+  expect(() => lib.search({ limit: 500 })).toThrow();
+});

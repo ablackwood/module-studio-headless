@@ -1,5 +1,5 @@
 import {createLibrary} from '../src/components/catalog';
-import {request as componentRequest,imports,manifest} from '../src/components/registry';
+import {request as componentRequest,imports,manifest,searchInput} from '../src/components/registry';
 import {recipeSchema,editRecipe,inspectRecipe,listRecipeEdges} from '../src/engineering/recipe';
 import {plateInput,plateSpec} from '../src/engineering/compact';
 import { procedural } from '../src/agent/procedural';
@@ -434,6 +434,10 @@ export function createStudioMcpServer(
   }));
 
   const library=createLibrary();
+  tool('search_components',{
+    description:'Find components by keyword or family. Exact id or detail returns default dimensions. Page using next as offset.',
+    inputSchema:searchInput.shape,annotations:readOnly
+  },async args=>componentReply(()=>library.search(args)));
   function componentReply(run:()=>unknown):CallToolResult {
     try { return {content:[{type:'text',text:JSON.stringify(run())}]}; }
     catch(e){return {isError:true,content:[{type:'text',text:JSON.stringify({ok:false,code:'COMPONENT_ERROR',error:e instanceof Error?e.message:String(e)})}]};}
