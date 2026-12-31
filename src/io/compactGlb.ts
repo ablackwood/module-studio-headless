@@ -21,8 +21,10 @@ type Document = {
   buffers: { byteLength: number; extensions?: { EXT_meshopt_compression: { fallback: boolean } } }[];
   bufferViews: View[];
   accessors: Accessor[];
-  meshes: { primitives: { attributes: Attributes; targets?: Attributes[]; indices?: number; mode?: number }[] }[];
-  nodes: { mesh?: number }[];
+  meshes: {
+    primitives: { attributes: Attributes; targets?: Attributes[]; indices?: number; mode?: number }[];
+  }[];
+  nodes: { mesh?: number; extensions?: { EXT_mesh_gpu_instancing?: { attributes: Attributes } } }[];
   images?: { bufferView: number }[];
   skins?: { inverseBindMatrices?: number }[];
   animations?: { samplers: { input: number; output: number }[] }[];
@@ -66,7 +68,9 @@ export function compactGlb(bytes: ArrayBuffer) {
     !d.bufferViews ||
     !d.accessors ||
     d.extensionsUsed?.some(
-      (x) => !x.startsWith('KHR_materials_') && !['KHR_texture_transform', 'KHR_mesh_quantization'].includes(x),
+      (x) =>
+        !x.startsWith('KHR_materials_') &&
+        !['EXT_mesh_gpu_instancing', 'KHR_texture_transform', 'KHR_mesh_quantization'].includes(x),
     )
   )
     return bytes;
@@ -106,13 +110,18 @@ export function compactGlb(bytes: ArrayBuffer) {
         for (const name in attrs) attrs[name] = access.map[attrs[name]];
       if (p.indices !== undefined) p.indices = access.map[p.indices];
     }
+  for (const node of d.nodes ?? []) {
+    const attrs = node.extensions?.EXT_mesh_gpu_instancing?.attributes;
+    if (attrs) for (const key in attrs) attrs[key] = access.map[attrs[key]];
+  }
   for (const anim of d.animations ?? [])
     for (const s of anim.samplers) {
       s.input = access.map[s.input];
       s.output = access.map[s.output];
     }
   for (const skin of d.skins ?? [])
-    if (skin.inverseBindMatrices !== undefined) skin.inverseBindMatrices = access.map[skin.inverseBindMatrices];
+    if (skin.inverseBindMatrices !== undefined)
+      skin.inverseBindMatrices = access.map[skin.inverseBindMatrices];
   // Keep node identity, transforms, animation targets and mechanism indices intact.
   const meshes = merge(d.meshes, (mesh) => JSON.stringify(mesh));
   d.meshes = meshes.unique;
