@@ -54,3 +54,14 @@ it('checks mirrored extents and face alignment', () => {
   ).toHaveLength(0);
   expect(align(p, [{ ...base, axis: 'x', feature: 'mirror', plane: 1 }])[0].actual).toBe(2);
 });
+import { sweep } from '../src/qa/motion';
+it('samples off-grid peaks, flags envelope exits and preserves rest pose', () => {
+  const root = new Group().add(box('arm'), box('stop', 2));
+  const clip = new AnimationClip('lift', 1, [
+    new VectorKeyframeTrack('arm.position', [0, 0.2, 1], [0, 0, 0, 2, 1, 0, 0, 0, 0]),
+  ]);
+  const result = sweep(root, [clip], { samples: 2, envelope: { min: [-1, -1, -1], max: [3, 1, 1] } });
+  expect(result.samples).toBe(3);
+  expect(result.issues[0].code).toBe('outside');
+  expect(root.children[0].position.x).toBe(0);
+});
