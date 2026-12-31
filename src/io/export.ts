@@ -1,5 +1,5 @@
 import { indexExactVertices } from './indexVertices';
-import { compactGlb } from './compactGlb';
+import { compactGlb, compressGlb, resourceUsage } from './compactGlb';
 import {
   AnimationClip, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoadingManager, Material, Matrix4, Mesh,
   KeyframeTrack, MeshStandardMaterial, Object3D, PropertyBinding, Quaternion, Skeleton, SkinnedMesh, Texture, Vector3,
@@ -41,6 +41,7 @@ export const exportProfiles = {
   manufacturing: { sides: 64, corners: 4, preset: 'veryHigh' },
 } as const;
 export interface ExportOptions {
+  compression?: 'none' | 'meshopt';
   profile?: keyof typeof exportProfiles;
   optimizeMeshes?: boolean; cadDetail?: CadDetail; cadQuality?: CadExportQuality; bodyQuality?: Record<string, CadExportQuality>;
   /** Explicit policy decouples sampling from legacy low/ultraLow shape variants. */
@@ -49,14 +50,15 @@ export interface ExportOptions {
 
 export function readExportOptions(value: unknown): ExportOptions {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-    Object.keys(value).some(key => !['profile', 'optimizeMeshes', 'cadDetail', 'cadQuality', 'bodyQuality', 'geometrySimplification'].includes(key))) throw new Error('Export options must contain only profile, optimizeMeshes, cadDetail, cadQuality, bodyQuality and geometrySimplification.');
+    Object.keys(value).some(key => !['compression', 'profile', 'optimizeMeshes', 'cadDetail', 'cadQuality', 'bodyQuality', 'geometrySimplification'].includes(key))) throw new Error('Export options must contain only compression, profile, optimizeMeshes, cadDetail, cadQuality, bodyQuality and geometrySimplification.');
   const options = value as ExportOptions;
   if (options.optimizeMeshes !== undefined && typeof options.optimizeMeshes !== 'boolean') {
     throw new Error('optimizeMeshes must be boolean.');
   }
   if (options.geometrySimplification !== undefined && !['none', 'suppressBlends', 'filletsToChamfers'].includes(options.geometrySimplification))
     throw new Error('geometrySimplification must be none, suppressBlends or filletsToChamfers.');
-  const { profile } = options;
+  const { profile, compression } = options;
+  if (compression !== undefined && compression !== 'meshopt' && compression !== 'none') throw new Error('Invalid GLB compression.');
   if (profile !== undefined && (typeof profile !== 'string' || !Object.hasOwn(exportProfiles, profile)))
     throw new Error('Unknown tessellation profile.');
   const cadQuality = options.cadQuality !== undefined ? readCadExportQuality(options.cadQuality) :
@@ -72,7 +74,7 @@ export function readExportOptions(value: unknown): ExportOptions {
       return [id, readCadExportQuality(quality)];
     }));
   }
-  return { ...(profile ? { profile, geometrySimplification: 'none' as const } : {}), optimizeMeshes: options.optimizeMeshes, ...(options.cadDetail === undefined ? {} : { cadDetail: readCadDetail(options.cadDetail) }),
+  return { ...(compression ? { compression } : {}), ...(profile ? { profile, geometrySimplification: 'none' as const } : {}), optimizeMeshes: options.optimizeMeshes, ...(options.cadDetail === undefined ? {} : { cadDetail: readCadDetail(options.cadDetail) }),
     ...(cadQuality ? { cadQuality } : {}), ...(bodyQuality ? { bodyQuality } : {}),
     ...(options.geometrySimplification === undefined ? {} : { geometrySimplification: options.geometrySimplification }) };
 }
@@ -83,6 +85,7 @@ export interface ExportReport {
   materials: number;
   drawCalls: number;
   fileSize: number;
+  efficiency?: ReturnType<typeof resourceUsage>;
   dimensions: [number, number, number];
   textures: { name: string; width: number; height: number }[];
   optimization?: { drawCallsBefore: number; drawCallsAfter: number };
@@ -719,9 +722,10 @@ export async function exportGlb(project: Project, rootId: string, options: Expor
       binary: true, onlyVisible: false, trs: true, maxTextureSize: Infinity, animations: clips,
     });
     if (!(raw instanceof ArrayBuffer)) throw new Error('GLTFExporter did not produce a binary GLB.');
-    const bytes = compactGlb(raw);
-    inspectGlb(bytes);
+    const shared = compactGlb(raw);
+    const bytes = resolvedOptions.compression === 'meshopt' ? await compressGlb(shared) : shared;
     const report = describe(scene, bytes.byteLength);
+    report.efficiency = resourceUsage(bytes, raw.byteLength);
     if (report.triangles > 1_000_000 || report.fileSize > 128 * 1024 * 1024)
       throw new Error('Evaluated GLB exceeds the 1,000,000-triangle / 128 MiB output budget. Select a coarser export preset or export fewer bodies; native CAD is unchanged.');
     if (cadReport.length) {
@@ -737,7 +741,9 @@ export async function exportGlb(project: Project, rootId: string, options: Expor
       if (!url.startsWith('blob:')) throw new Error('Reload attempted an external resource request.');
       return url;
     });
-    const gltf = await new GLTFLoader(manager).parseAsync(bytes, '');
+    const loader = new GLTFLoader(manager);
+    if (report.efficiency.compression === 'meshopt') loader.setMeshoptDecoder((await import('meshoptimizer')).MeshoptDecoder);
+    const gltf = await loader.parseAsync(bytes, '');
     loaded = gltf.scene;
     const loadedIndices = new Map<Object3D, number>();
     loaded.traverse(node => {

@@ -421,3 +421,13 @@ Browser downloads and interactive image editing are not exposed as MCP tools.
 Run `npm run build` for type checking and `npm test` for kernel and CLI tests.
 
 See [Procedural assemblies](docs/procedural.md) for repeated geometry, reusable rigs, seeded variations and replay benchmarks.
+
+### GLB export size and quality
+
+The exporter shares identical binary data, accessors and mesh definitions automatically. Exact vertex indexing includes normals, UVs, skin weights and morph data. Shared meshes keep their own selectable nodes, transforms, metadata and rig bindings. This saves storage without batching draw calls. The existing `optimizeMeshes` option still controls batching.
+
+For `export_glb_file` pass e.g. `"options":{"profile":"game","compression":"meshopt"}`. Both settings are optional. Omit profile to preserve authored detail. The profiles preview, mobile, game, high and manufacturing use 8, 12, 24, 48 and 64 sides for directly exported round primitives, respectively. CAD uses ultraLow, low, medium, high and veryHigh sampling without automatic feature suppression. Explicit CAD overrides take precedence. Editable meshes, boolean operands and vertex-bound skins retain their authored resolution. Manufacturing is a fine visual tessellation preset, not a certified fabrication tolerance.
+
+Meshopt requires an EXT_meshopt_compression decoder in the consuming app. Compression is lossless and skipped when the file would grow. Default exports need no additional decoder. Always use the sidecar produced with the final GLB.
+
+Read `report.efficiency` in a full reply (`full:true` on studio_call) for unique resource sizes in bytes. Original size is measured after vertex indexing and before buffer sharing. Geometry includes inverse bind matrices, animation includes timeline and key data. Each category counts shared views once. GPU geometry is an estimate based on decoded attribute and index buffers, excluding textures, driver overhead and copies. Triangles, draw calls and total file size are in the parent report.

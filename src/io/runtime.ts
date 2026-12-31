@@ -49,7 +49,13 @@ export function inspectGlb(bytes: ArrayBuffer): Record<string, unknown> {
     } else if (type === 0x004e4942) binaryChunks++;
     offset += length + 8;
   }
-  if (!json || !Array.isArray(json.buffers) || json.buffers.length !== 1 || binaryChunks !== 1) throw new Error('GLB must contain one embedded binary buffer.');
+  // Meshopt's second buffer is a virtual decompression target, never an external resource.
+  const fallback = Array.isArray(json?.buffers) && json.buffers.length === 2 &&
+    json.buffers[1]?.extensions?.EXT_meshopt_compression?.fallback === true &&
+    Array.isArray(json.extensionsRequired) && json.extensionsRequired.includes('EXT_meshopt_compression') &&
+    Array.isArray(json.bufferViews) && json.bufferViews.every(v => v.buffer === 0 ||
+      (v.buffer === 1 && v.extensions?.EXT_meshopt_compression?.buffer === 0));
+  if (!json || !Array.isArray(json.buffers) || (json.buffers.length !== 1 && !fallback) || binaryChunks !== 1) throw new Error('GLB must contain one embedded binary buffer.');
   for (const buffer of json.buffers as { uri?: string }[]) if (buffer.uri !== undefined) throw new Error('GLB contains a buffer URI; only embedded binary buffers are accepted.');
   if (json.images !== undefined && !Array.isArray(json.images)) throw new Error('Invalid GLB image list.');
   for (const image of (json.images ?? []) as { uri?: string; bufferView?: number }[]) {

@@ -91,7 +91,27 @@ it('samples round primitives without changing native geometry or suppressing CAD
     costs.push((await exportGlb(project, root, options)).report.triangles);
   }
   // Two cylinders, each with 2n side triangles and two (n - 2) polygon caps.
-  expect(costs).toEqual([8, 12, 24, 48, 64].map(n => 2 * (2 * n + 2 * (n - 2))));
+  expect(costs).toEqual([8, 12, 24, 48, 64].map((n) => 2 * (2 * n + 2 * (n - 2))));
   expect(JSON.stringify(project)).toBe(before);
   expect(() => readExportOptions({ profile: 'constructor' })).toThrow();
+});
+import { validateBytes } from 'gltf-validator';
+import { exportRuntimeRig } from '../src/io/mechanismExport';
+import { decodeMechanismSidecar, verifyMechanismAsset } from '../src/io/mechanism';
+it('compresses only when smaller and validates compressed rig bindings and animation', async () => {
+  const rt = new StudioRuntime();
+  const built = rt.createAssembly({ kind: 'hydraulic-lift', armLength: 1, liftDegrees: 60 }, 4, 0);
+  if (!built.ok) throw Error(built.error);
+  const project = rt.agentSnapshot().project;
+  const plain = await exportGlb(project, built.result.rootId);
+  const pair = await exportRuntimeRig(project, built.result.rootId, { compression: 'meshopt' });
+  expect(pair.glbBytes.byteLength).toBeLessThan(plain.bytes.byteLength);
+  expect(pair.report.efficiency?.compression).toBe('meshopt');
+  expect(pair.report.efficiency?.animationBytes).toBeGreaterThan(0);
+  expect(pair.report.efficiency?.estimatedGeometryGpuBytes).toBe(plain.report.efficiency?.geometryBytes);
+  expect(pair.report.triangles).toBe(plain.report.triangles);
+  const { issues } = await validateBytes(new Uint8Array(pair.glbBytes), { maxIssues: 100 });
+  expect([issues.numErrors, issues.numWarnings]).toEqual([0, 0]);
+  await verifyMechanismAsset(pair.glbBytes, decodeMechanismSidecar(pair.sidecarBytes));
+  expect(() => readExportOptions({ compression: 'bad' })).toThrow();
 });
