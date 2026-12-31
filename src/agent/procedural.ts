@@ -77,7 +77,7 @@ const instance = z.strictObject({
 const joint = z.strictObject({
   ...common,
   axis: z.union([vec, principal]),
-  keys: z.union([z.number(), z.array(scalar).min(2).max(32)]),
+  keys: z.union([z.literal('auto'), z.number(), z.array(scalar).min(2).max(32)]),
   times: z.array(scalar).min(2).max(32).optional(),
   motion: z.enum(['rotate', 'translate']).optional(),
 });
@@ -343,7 +343,8 @@ export function compileProcedural(input: unknown): Assembly {
           }
         } else if ('axis' in node) {
           const times = node.times;
-          const values = typeof node.keys === 'number' ? [0, node.keys, 0] : node.keys;
+          if (node.keys === 'auto' && times) throw Error('Automatic keys cannot specify times');
+          const values = node.keys === 'auto' ? [] : typeof node.keys === 'number' ? [0, node.keys, 0] : node.keys;
           if (times && times.length !== values.length) throw Error('Supply one time per key');
           items = [
             {
@@ -396,6 +397,15 @@ export function compileProcedural(input: unknown): Assembly {
     else if ('pivot' in node) joints.push(node);
     else groups.push(node);
   }
+  const auto = new Set(joints.filter((j) => !j.keys.length).map((j) => j.id));
+  if (auto.size && !spec.rig) throw Error('Automatic joint requires rig');
+  // Temporary nonzero motion allows layout validation before computing the drivers.
+  for (const j of joints)
+    if (auto.has(j.id))
+      j.keys = [
+        { at: 0, value: 0 },
+        { at: 1, value: 1 },
+      ];
   const result = customAssembly.parse({
     kind: 'custom',
     name: spec.name,
@@ -403,6 +413,6 @@ export function compileProcedural(input: unknown): Assembly {
     joints,
     ...(groups.length ? { groups } : {}),
   });
-  if (spec.rig) return compileRig(result, spec.rig, spec.layout);
+  if (spec.rig) return compileRig(result, spec.rig, spec.layout, auto);
   return spec.layout ? arrange(result, spec.layout) : result;
 }

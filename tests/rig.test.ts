@@ -21,3 +21,13 @@ it('computes an attachment pivot in the parent frame', () => {
   );
   expect(model.joints[0].pivot).toEqual([1.4, -2, 0]);
 });
+const joint = (id: string, keys: unknown = 'auto', extra = {}) => [{ id, axis: 'z', keys, ...extra }, part(id)];
+it('propagates timed motion through out-of-order links and rejects loops', () => {
+  const nodes = [...joint('a', [0, 20, 0], { times: [0, 0.2, 1] }), ...joint('b'), ...joint('c')];
+  const model = rig(nodes, { rig: { links: { c: { from: 'b', ratio: -2 }, b: { from: 'a', ratio: 0.5 } } } });
+  expect(model.joints[2].keys[1]).toEqual({ at: 0.2, value: -20 });
+  expect(() =>
+    rig(nodes, { rig: { links: { c: { from: 'b', ratio: -2 }, b: { from: 'c', ratio: 2 } } } }),
+  ).toThrow(/cycle/);
+  expect(() => rig(nodes, { rig: {} })).toThrow(/No driver/);
+});

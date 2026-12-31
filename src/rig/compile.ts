@@ -1,16 +1,24 @@
+import { Drivers, link } from './graph';
+import { customAssembly } from '../agent/customAssembly';
 import { z } from 'zod';
 import { arrange, layout, type Model } from '../assembly/layout';
 import { id } from './motion';
 export const rigSchema = z.strictObject({
+  links: z.record(id, link).optional(),
   pivots: z.record(id, z.string().min(1).max(81)).optional(),
 });
 export type Rig = z.infer<typeof rigSchema>;
-export function compileRig(input: Model, rig: Rig, design?: z.infer<typeof layout>) {
+export function compileRig(input: Model, rig: Rig, design?: z.infer<typeof layout>, auto = new Set<string>()) {
   const place = { ...design?.place };
   for (const [joint, point] of Object.entries(rig.pivots ?? {})) {
     if (!input.joints.some((j) => j.id === joint)) throw Error('Missing pivot joint: ' + joint);
     if (Object.hasOwn(place, joint)) throw Error('Duplicate pivot: ' + joint);
     place[joint] = point;
   }
-  return arrange(input, { ...design, place });
+  const model = arrange(input, { ...design, place });
+  const graph = new Drivers(model.joints, auto);
+  for (const [name, { from, ratio }] of Object.entries(rig.links ?? {}))
+    graph.add(name, [from], () => graph.joint(from).keys.map((k) => ({ ...k, value: k.value * ratio })));
+  graph.solve();
+  return customAssembly.parse(model);
 }
