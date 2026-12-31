@@ -12,6 +12,10 @@ const directions = {
   front: new Vector3(0, 0, 1),
   right: new Vector3(1, 0, 0),
   top: new Vector3(0, 1, 0),
+  bottom: new Vector3(0, -1, 0),
+  left: new Vector3(-1, 0, 0),
+  back: new Vector3(0, 0, -1),
+  reverse: new Vector3(-1, 1, -1),
 };
 const light = new Vector3(-0.45, 0.8, 0.55).normalize();
 const halfVector = light.clone().add(new Vector3(0, 0, 1)).normalize();
@@ -175,7 +179,7 @@ function surface(material: MeshStandardMaterial, face: Vector3, normals: Vector3
 
 function drawView(scene: Object3D, view: keyof typeof directions, image: PNG, tile: number, x0: number, y0: number,
   transparent: boolean, lighting: PreviewLighting) {
-  const up = view === 'top' ? new Vector3(0, 0, -1) : new Vector3(0, 1, 0);
+  const up = view === 'bottom' ? new Vector3(0, 0, 1) : view === 'top' ? new Vector3(0, 0, -1) : new Vector3(0, 1, 0);
   const rotation = new Matrix4().lookAt(directions[view], new Vector3(), up).transpose();
   const bounds = new Box3();
   const meshes: { mesh: Mesh; vertices: Vector3[]; normals?: Vector3[] }[] = [];
@@ -265,7 +269,7 @@ function drawView(scene: Object3D, view: keyof typeof directions, image: PNG, ti
   }
 }
 
-export function renderPreview(scene: Object3D, view: PreviewView, size: number, transparent = false,
+export function renderPreview(scene: Object3D, view: PreviewView | keyof typeof directions, size: number, transparent = false,
   lighting: PreviewLighting = {}) {
   scene.updateMatrixWorld(true);
   const image = new PNG({ width: size, height: size });

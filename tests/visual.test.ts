@@ -1,0 +1,13 @@
+import { it, expect } from 'vitest';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { PNG } from 'pngjs';
+import { angle, picture } from '../src/visual/view';
+function box(name = 'base', x = 0) {
+  const m = new Mesh(new BoxGeometry(2, 1, 0.6), new MeshStandardMaterial({ color: 0x2288ee }));
+  m.name = name;
+  m.position.x = x;
+  return m;
+}
+it('renders every standardized angle including underside', () => {
+  for (const view of angle.options) expect(PNG.sync.read(picture(box(), view, 96)).width).toBe(96);
+});
