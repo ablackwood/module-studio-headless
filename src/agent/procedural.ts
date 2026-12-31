@@ -1,3 +1,4 @@
+import {arrange,layout} from '../assembly/layout';
 import { Euler, Matrix4 } from 'three';
 import { z } from 'zod';
 import { evaluateExpression, expressionNames, validParameterName } from '../engineering/expression';
@@ -74,6 +75,7 @@ const group = z.strictObject({ ...common, group: z.literal(true) });
 const nodeSchema = z.union([part, instance, joint, group]);
 export const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(nodeSchema).min(1).max(184) });
 export const procedural = z.strictObject({
+  layout: layout.optional(),
   seed: z.number().int().min(0).max(4294967295).optional(),
   components: z
     .record(componentName, component)
@@ -354,11 +356,12 @@ export function compileProcedural(input: unknown): Assembly {
     else if ('pivot' in node) joints.push(node);
     else groups.push(node);
   }
-  return customAssembly.parse({
+  const result = customAssembly.parse({
     kind: 'custom',
     name: spec.name,
     parts,
     joints,
     ...(groups.length ? { groups } : {}),
   });
+  return spec.layout ? arrange(result,spec.layout) : result;
 }
