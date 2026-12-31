@@ -194,3 +194,16 @@ it('cuts through, blind and seated holes and builds matching plain shank fastene
     await volume({ kind: 'fastener', key: 'bolt', diameter: 4, length: 10, headDiameter: 8, headHeight: 2 }),
   ).toBeCloseTo(Math.PI * 72, 3);
 });
+import { listRecipeEdges } from '../src/engineering/recipe';
+it('resolves named face pairs after regeneration and rejects stale or ambiguous support', async () => {
+  const rt = new StudioRuntime(),
+    built = await rt.buildRecipe(job(box), 0);
+  const edges = listRecipeEdges(rt.agentSnapshot().project, built.objectId!);
+  expect(edges).toHaveLength(12);
+  const edge = edges[0].pair;
+  const finish = { key: 'finish', kind: 'chamfer', radius: 1, edges: [edge] };
+  const x = await rt.buildRecipe(job({ ...box, size: [45, 30, 20] }, finish), 1);
+  expect(x.volume).toBeLessThan(0.045 * 0.03 * 0.02);
+  await expect(rt.buildRecipe(job({ ...box, key: 'other' }, finish), 2)).rejects.toThrow(/ambiguous/);
+  expect(rt.agentSnapshot().revision).toBe(2);
+});

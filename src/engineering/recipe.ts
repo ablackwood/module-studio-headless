@@ -55,7 +55,7 @@ const rounding = {
   ...key,
   radius: dim,
   edges: z
-    .array(z.tuple([side, side]))
+    .array(z.union([z.tuple([side, side]), z.tuple([z.string().min(3).max(240), z.string().min(3).max(240)])]))
     .min(1)
     .max(12),
 };
@@ -116,7 +116,12 @@ function dimensions(recipe: Recipe) {
   keys.forEach(lookup);
   return read;
 }
-function feature(s: Step, read: ReturnType<typeof dimensions>, prior?: CadSource): CadFeature {
+function feature(
+  s: Step,
+  read: ReturnType<typeof dimensions>,
+  prior?: CadSource,
+  history: Step[] = [],
+): CadFeature {
   if (s.kind === 'hole' || s.kind === 'fastener') {
     const r = read(s.diameter) / 2;
     if (!(r >= 0.000005)) throw Error('Positive shank diameter required');
@@ -181,16 +186,15 @@ function feature(s: Step, read: ReturnType<typeof dimensions>, prior?: CadSource
     if (!prior?.topology) throw Error('Edge treatment needs a solid');
     const edgeIds = s.edges.map((pair) => {
       if (pair[0] === pair[1]) throw Error('Choose two different supporting faces');
-      const candidates = prior.topology!.edges.filter(
-        (e) =>
-          e.reliable &&
-          pair.every((label) => {
-            const suffix = '/box/plane/' + 'xyz'.indexOf(label[1]) + '/' + (label[0] === '+' ? 1 : -1);
-            return e.faces.some((f) => f.endsWith(suffix));
-          }),
-      );
+      const wanted = pair
+        .map((label) => {
+          if (!side.safeParse(label).success) return label;
+          return history[0].key + '/box/plane/' + 'xyz'.indexOf(label[1]) + '/' + (label[0] === '+' ? 1 : -1);
+        })
+        .sort();
+      const candidates = recipeEdges(prior, history).filter((e) => e.pair.every((id, i) => id === wanted[i]));
       if (candidates.length !== 1) throw Error('Missing or ambiguous edge');
-      return candidates[0].edgeId;
+      return candidates[0].id;
     });
     return { kind: s.kind, radius: read(s.radius), edgeIds };
   }
@@ -264,7 +268,7 @@ export async function runRecipe(
     root: string | undefined,
     source: CadSource | undefined;
   for (const s of recipe.steps) {
-    const f = feature(s, read, source);
+    const f = feature(s, read, source, recipe.steps);
     const next = await prepareCad(staged, f, body, recipe.name, undefined, signal);
     staged = preparedCadProject(next);
     body = next.objectId;
@@ -299,4 +303,32 @@ export async function runRecipe(
     features: recipe.steps.length,
     ...(!dryRun ? { objectId, exportRootId } : {}),
   };
+}
+// Map native ancestry to recipe keys. Never select by traversal order.
+export function recipeEdges(source: CadSource, steps: Step[]) {
+  const ids = new Map(source.history.map((h, i) => [h.id, steps[i]?.key]));
+  const origin = (s: string) => {
+    const [op, ...path] = s.split('/');
+    const key = ids.get(op);
+    if (!key || path.includes('unresolved')) return undefined;
+    return [key, ...path].join('/');
+  };
+  return (source.topology?.edges ?? []).flatMap((edge) => {
+    if (!edge.reliable) return [];
+    const faces = edge.faces.map(origin);
+    if (faces.length !== 2 || faces.some((x) => !x)) return [];
+    const pair = faces as [string, string];
+    pair.sort();
+    return [{ pair, id: edge.edgeId, curve: edge.curve }];
+  });
+}
+export function listRecipeEdges(project: Project, id: string) {
+  const { src, recipe } = existing(project, id);
+  const edges = recipeEdges(src, recipe.steps);
+  const counts = new Map<string, number>();
+  for (const e of edges) {
+    const k = JSON.stringify(e.pair);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return edges.filter((e) => counts.get(JSON.stringify(e.pair)) === 1).map(({ pair, curve }) => ({ pair, curve }));
 }
