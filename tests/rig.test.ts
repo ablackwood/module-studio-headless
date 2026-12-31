@@ -31,3 +31,10 @@ it('propagates timed motion through out-of-order links and rejects loops', () =>
   ).toThrow(/cycle/);
   expect(() => rig(nodes, { rig: {} })).toThrow(/No driver/);
 });
+it('reaches a planar target and refuses impossible reaches', () => {
+  const nodes = [...joint('arm'), ...joint('fore', 'auto', { parent: 'arm', at: [1, 0, 0] })];
+  const solve = (x: number) =>
+    rig(nodes, { rig: { ik: [{ shoulder: 'arm', elbow: 'fore', tip: [1, 0], targets: [[x, 1]], branch: -1 }] } });
+  expect(solve(1).joints.map((j) => Math.round(j.keys[1].value))).toEqual([90, -90]);
+  expect(() => solve(3)).toThrow(/Unreachable/);
+});

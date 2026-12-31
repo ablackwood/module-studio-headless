@@ -1,9 +1,11 @@
+import { arm, installArm } from './ik';
 import { Drivers, link } from './graph';
 import { customAssembly } from '../agent/customAssembly';
 import { z } from 'zod';
 import { arrange, layout, type Model } from '../assembly/layout';
 import { id } from './motion';
 export const rigSchema = z.strictObject({
+  ik: z.array(arm).max(12).optional(),
   links: z.record(id, link).optional(),
   pivots: z.record(id, z.string().min(1).max(81)).optional(),
 });
@@ -19,6 +21,7 @@ export function compileRig(input: Model, rig: Rig, design?: z.infer<typeof layou
   const graph = new Drivers(model.joints, auto);
   for (const [name, { from, ratio }] of Object.entries(rig.links ?? {}))
     graph.add(name, [from], () => graph.joint(from).keys.map((k) => ({ ...k, value: k.value * ratio })));
+  for (const a of rig.ik ?? []) installArm(graph, a);
   graph.solve();
   return customAssembly.parse(model);
 }
