@@ -27,3 +27,12 @@ it('checks world extents at assembly and part scope', () => {
     ]),
   ).toEqual([{ code: 'size.x', actual: 2, subject: 'a', level: 'error' }]);
 });
+import { disconnected } from '../src/qa/spatial';
+it('follows transitive contacts and flags isolated or airborne groups', () => {
+  const root = new Group().add(box('a'), box('b', 2), box('bridge', 1), box('loose', 5));
+  expect(disconnected(bodies(root), { gap: 0, groundY: -1 }).map((i) => i.code)).toEqual([
+    'disconnected',
+    'floating',
+  ]);
+  expect(disconnected(bodies(root), { gap: 0, ignore: ['loose'] })).toHaveLength(0);
+});
