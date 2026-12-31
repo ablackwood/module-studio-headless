@@ -105,5 +105,9 @@ export function compactGlb(bytes: ArrayBuffer) {
     }
   for (const skin of d.skins ?? [])
     if (skin.inverseBindMatrices !== undefined) skin.inverseBindMatrices = access.map[skin.inverseBindMatrices];
+  // Keep node identity, transforms, animation targets and mechanism indices intact.
+  const meshes = merge(d.meshes, (mesh) => JSON.stringify(mesh));
+  d.meshes = meshes.unique;
+  for (const node of d.nodes) if (node.mesh !== undefined) node.mesh = meshes.map[node.mesh];
   return pack(d, bin);
 }

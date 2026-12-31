@@ -37,3 +37,10 @@ it('deduplicates by exact bytes and repairs all core accessor and view reference
   expect(new Uint8Array(bytes).slice(-8)).toEqual(new Uint8Array([0, 31, 0, 0, 1, 0, 0, 0]));
   expect(compactGlb(bytes)).toEqual(bytes);
 });
+it('reuses mesh definitions after remapping all primitive and morph indices', () => {
+  const d = inspectGlb(compactGlb(fixture()));
+  expect(d.nodes).toEqual([{ mesh: 0 }, { mesh: 0 }]);
+  expect(d.meshes).toEqual([
+    { primitives: [{ attributes: { POSITION: 0 }, indices: 1, targets: [{ POSITION: 0 }] }] },
+  ]);
+});
