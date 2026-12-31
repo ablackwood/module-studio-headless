@@ -1,3 +1,4 @@
+import { shortName, sessionInput, checkpoint, reopen } from './agent-session';
 import type { StudioRuntime } from './mcp-runtime';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -10,7 +11,6 @@ type Operation = {
   schema: z.ZodObject;
   call: (args: Record<string, unknown>, signal: AbortSignal) => Promise<CallToolResult>;
 };
-const shortName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/);
 const args = z.record(z.string(), z.unknown());
 const callShape = { tool: z.string().min(1), args: args.optional(), full: z.boolean().optional() };
 function json(data: unknown, isError = false): CallToolResult {
@@ -68,6 +68,40 @@ export class AgentGateway {
   }
 
   register(server: McpServer) {
+    server.registerTool(
+      'studio_session',
+      {
+        description:
+          'Save project and aliases to a new absolute .studio-session file, or resume into this process. Requires current expectedRevision. Resume replaces the active project and resets its save path.',
+        inputSchema: sessionInput,
+        annotations: { destructiveHint: true, readOnlyHint: false },
+      },
+      async ({ action, filePath, expectedRevision }, { signal }) => {
+        const { project, revision } = this.current();
+        if (expectedRevision !== revision)
+          return fail('REVISION_CONFLICT', 'Read studio_session_status before replacing or saving.');
+        try {
+          if (action === 'save') {
+            const bytes = await checkpoint(filePath, project, this.aliases, signal);
+            return json({ ok: true, revision, result: { filePath, bytes } });
+          }
+          const now = await reopen(filePath, signal);
+          signal.throwIfAborted();
+          if (this.current().revision !== revision)
+            return fail('REVISION_CONFLICT', 'Active project changed while loading.');
+          const next = this.runtime.restoreSession(now.project, revision);
+          this.current();
+          this.aliases = now.aliases;
+          return json({
+            ok: true,
+            revision: next,
+            result: { projectId: now.project.id, aliases: [...this.aliases.keys()] },
+          });
+        } catch (e) {
+          return fail(signal.aborted ? 'CANCELLED' : 'SESSION_FAILED', e instanceof Error ? e.message : String(e));
+        }
+      },
+    );
     server.registerTool(
       'studio_alias',
       {

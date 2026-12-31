@@ -26,7 +26,7 @@ const studioRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exportsDir = resolve(studioRoot, 'exports');
 export function assertSafeOutputPath(
   filePath: string,
-  expectedExtension: '.moduleproj' | '.glb' | '.stl' | '.png',
+  expectedExtension: '.moduleproj' | '.glb' | '.stl' | '.png' | '.studio-session',
   allowExportsOverwrite = false,
 ): string {
   if (!filePath || !isAbsolute(filePath)) {
@@ -84,6 +84,12 @@ export class StudioRuntime {
   agentSnapshot() {
     const { project, revision } = this.store.getSnapshot();
     return { project, revision, generation: this.store.documentGeneration };
+  }
+
+  restoreSession(project: Project, expectedRevision: number) {
+    const { revision } = this.writeActiveProject(project, expectedRevision);
+    this.currentFilePath = null;
+    return revision;
   }
 
   async getSessionStatus() {

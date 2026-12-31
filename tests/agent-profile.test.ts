@@ -75,3 +75,36 @@ it('binds real objects atomically, resolves ID slots and clears aliases on repla
     await client.close();
   }
 });
+
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+it('resumes geometry and aliases on another server without clobbering files or stale edits', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'checkpoint-'));
+  const a = await agent(),
+    b = await agent();
+  try {
+    const filePath = join(dir, 'model.studio-session');
+    const { revision } = await a.call('new_project', { expectedRevision: 0, template: 'example' });
+    const {
+      result: [{ id }],
+    } = await a.call('list_objects');
+    await a.invoke('studio_alias', { set: { part: id }, expectedRevision: revision });
+    const save = () => a.invoke('studio_session', { action: 'save', filePath, expectedRevision: revision });
+    expect((await save()).ok).toBe(true);
+    expect((await save()).ok).toBe(false);
+    const resume = (expectedRevision: number) =>
+      b.invoke('studio_session', { action: 'resume', filePath, expectedRevision });
+    expect((await resume(0)).ok).toBe(true);
+    expect((await resume(0)).code).toBe('REVISION_CONFLICT');
+    await writeFile(filePath, 'invalid');
+    expect((await resume(1)).code).toBe('SESSION_FAILED');
+    expect((await b.call('get_object', { id: { $alias: 'part' } })).result.id).toBe(id);
+    expect((await b.call('studio_session_status')).result.currentFilePath).toBeNull();
+  } finally {
+    await a.client.close();
+    await b.client.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
