@@ -49,3 +49,27 @@ it('requires a zero-DOF solution on request and preserves draft solving', async 
   expect(await solve(3, false)).toMatchObject({ ok: true });
   expect(rt.agentSnapshot().revision).toBe(0);
 });
+import { EditorStore } from '../src/model/store';
+import { inspectRecipe, recipeSchema, runRecipe } from '../src/engineering/recipe';
+const box = { kind: 'box' as const, key: 'base', size: [30, 20, 10] as [number, number, number] };
+const job = (...steps: unknown[]) => recipeSchema.parse({ name: 'body', steps });
+it('rebuilds by key and keeps identity through edits, rejection and undo', async () => {
+  new StudioRuntime();
+  const store = new EditorStore();
+  const rt = {
+    agentSnapshot: () => store.getSnapshot(),
+    buildRecipe: (input: Parameters<typeof runRecipe>[1], rev: number, dry?: boolean) =>
+      runRecipe(store, input, rev, dry),
+  };
+  const start = await rt.buildRecipe(job(box), 0);
+  const objectId = start.objectId!;
+  expect(start.volume).toBeCloseTo(6e-6, 10);
+  const change = { objectId, replace: { ...box, size: [40, 20, 10] as [number, number, number] } };
+  expect((await rt.buildRecipe(change, 1, true)).revision).toBe(1);
+  expect(await rt.buildRecipe(change, 1)).toMatchObject({ revision: 2, objectId });
+  await expect(rt.buildRecipe(change, 1)).rejects.toThrow(/STALE/);
+  await expect(rt.buildRecipe({ ...change, replace: { ...box, key: 'gone' } }, 2)).rejects.toThrow(/Missing/);
+  expect(inspectRecipe(rt.agentSnapshot().project, objectId).steps[0]).toEqual(change.replace);
+  store.undo();
+  expect(inspectRecipe(rt.agentSnapshot().project, objectId).steps[0]).toEqual(box);
+});

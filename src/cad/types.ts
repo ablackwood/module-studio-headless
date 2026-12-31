@@ -56,6 +56,7 @@ export interface CadFaceAppearance {
   surface: string;
 }
 export interface CadSource {
+  recipe?: import('../engineering/recipe').Recipe;
   id: string;
   type: 'cad';
   version: 1;

@@ -1,3 +1,4 @@
+import {recipeSchema,editRecipe,inspectRecipe} from '../src/engineering/recipe';
 import {plateInput,plateSpec} from '../src/engineering/compact';
 import { compileProcedural, procedural } from '../src/agent/procedural';
 import { AgentGateway } from './agent-gateway';
@@ -387,6 +388,12 @@ export function createStudioMcpServer(
     }
   };
 
+  tool('create_cad_recipe',{description:'Build named native CAD features in order. Numbers are mm. One undo.',inputSchema:{recipe:recipeSchema,expectedRevision:revision,dryRun:z.boolean().optional()},annotations:edit},
+   args=>invokeRuntime(rt=>rt.buildRecipe(args.recipe,args.expectedRevision,args.dryRun,requestSignals.getStore())));
+  tool('edit_cad_recipe',{description:'Replace a named feature and replay the history atomically.',inputSchema:{...editRecipe.shape,expectedRevision:revision,dryRun:z.boolean().optional()},annotations:edit},
+   ({expectedRevision,dryRun,...input})=>invokeRuntime(rt=>rt.buildRecipe(input,expectedRevision,dryRun,requestSignals.getStore())));
+  tool('inspect_cad_recipe',{description:'Read named CAD steps without BREP payloads.',inputSchema:{objectId},annotations:readOnly},
+   args=>invokeRuntime(async rt=>{const snap=rt.agentSnapshot();return {revision:snap.revision,recipe:inspectRecipe(snap.project,args.objectId)}}));
   tool('studio_session_status', {
     description: 'Report the current headless project, revision, file path and object/bone/clip counts.',
     inputSchema: {}, annotations: readOnly,

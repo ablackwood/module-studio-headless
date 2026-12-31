@@ -1,3 +1,4 @@
+import {runRecipe} from '../src/engineering/recipe';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -155,6 +156,9 @@ export class StudioRuntime {
     return { filePath: resolved, bytes: bytes.byteLength, revision, activeMode };
   }
 
+  buildRecipe(input: Parameters<typeof runRecipe>[1], revision:number, dryRun?:boolean, signal?:AbortSignal) {
+    return runRecipe(this.store,input,revision,dryRun,signal);
+  }
   createAssembly(recipe: MechanicalRecipe, duration: number, expectedRevision: number, parentId?: string) {
     const { script, result } = this.api.runAssembly(recipe, duration, expectedRevision, parentId);
     if (!result.ok) return result;
