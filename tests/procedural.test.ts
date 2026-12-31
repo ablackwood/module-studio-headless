@@ -74,3 +74,17 @@ it('drops grid accumulation noise without rounding authored high precision posit
   const p = build([{ ...box, at: [-0.5, 0.123456789012345, 0], grid: { count: 4, step: [0.2, 0, 0] } }]);
   expect(p.parts[3].position).toEqual([0.1, 0.123456789012345, 0]);
 });
+
+it('bounds index loops, evaluates conditions before geometry and preserves skipped IDs', () => {
+  const node = {
+    ...box,
+    loop: { as: 'k', count: 4, start: 3, step: -1 },
+    size: ['1/k', 1, 1],
+    when: ['k', '>', 0],
+  };
+  const { parts } = build([node]);
+  expect(parts.map((p) => p.id)).toEqual(['box0', 'box1', 'box2']);
+  expect(parts[2].dimensions[0]).toBe(1);
+  expect(() => build([{ ...node, loop: { count: 50000 } }])).toThrow(/Count/);
+  expect(() => build([node], { vars: { k: 1 } })).toThrow(/already bound/);
+});

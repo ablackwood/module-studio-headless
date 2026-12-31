@@ -8,6 +8,15 @@ const vec = z.tuple([scalar, scalar, scalar]);
 const variables = z.record(z.string().refine(validParameterName), scalar);
 const grid = z.strictObject({ count: z.union([scalar, vec]), step: vec, take: scalar.optional() });
 const common = {
+  loop: z
+    .strictObject({
+      count: scalar,
+      as: z.string().refine(validParameterName).optional(),
+      start: scalar.optional(),
+      step: scalar.optional(),
+    })
+    .optional(),
+  when: z.tuple([scalar, z.enum(['<', '<=', '==', '!=', '>=', '>']), scalar]).optional(),
   mirror: z
     .strictObject({
       axis: z.enum(['x', 'y', 'z']),
@@ -102,6 +111,20 @@ function finish(color: Node['color'], env: Scope) {
 }
 type Placement = { env: Scope; suffix: string; offset: Triple };
 function* placements(node: Node, base: Scope): Generator<Placement> {
+  if (node.loop) {
+    if (node.grid || node.radial) throw Error('Use one pattern per node');
+    const loop = node.loop,
+      n = count(value(loop.count, base)),
+      name = loop.as ?? 'i';
+    const first = value(loop.start ?? 0, base),
+      step = value(loop.step ?? 1, base);
+    for (let i = 0; i < n; i++) {
+      const v = first + i * step;
+      if (!Number.isFinite(v)) throw Error('Invalid loop value');
+      yield { env: scope({ [name]: v }, base), suffix: String(i), offset: [0, 0, 0] };
+    }
+    return;
+  }
   if (node.radial) {
     if (node.grid) throw Error('Use one pattern per node');
     const r = node.radial,
@@ -174,6 +197,14 @@ function reflectRotation(rotation: Triple | undefined, axis: Axis): Triple | und
   return [result.x / rad, result.y / rad, result.z / rad];
 }
 
+function enabled(condition: Node['when'], env: Scope) {
+  if (!condition) return true;
+  const [lhs, op, rhs] = condition,
+    a = value(lhs, env),
+    b = value(rhs, env);
+  return { '<': a < b, '<=': a <= b, '==': a === b, '!=': a !== b, '>=': a >= b, '>': a > b }[op];
+}
+
 // Expand into the same validated assembly format used by hand-authored jobs.
 export function compileProcedural(input: unknown): Assembly {
   const spec = procedural.parse(input);
@@ -181,6 +212,7 @@ export function compileProcedural(input: unknown): Assembly {
   const output: Assembly = { kind: 'custom', name: spec.name, parts: [], joints: [] };
   for (const node of spec.nodes)
     for (const spot of placements(node, base)) {
+      if (!enabled(node.when, spot.env)) continue;
       if (output.parts.length >= 96) throw Error('At most 96 parts');
       const env = spot.env;
       const position = add(vector(node.at, env), spot.offset);
