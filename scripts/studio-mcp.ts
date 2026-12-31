@@ -1,3 +1,4 @@
+import { compactReply } from './agent-replies';
 import { createPartInput, inspectPartInput, updatePartInput } from '../src/engineering/partSpec';
 import { profiles, treeRecipe } from '../src/vegetation/recipe';
 import { generateVegetation, planVegetation } from './vegetation';
@@ -29,6 +30,7 @@ import type { CharacterClip, SceneObject } from '../src/model/types';
 export function createStudioMcpServer(
   runtime = new StudioRuntime(),
   cad: CadReferenceService = new LocalCadReferences(),
+  profile: "classic" | "compact" = "classic",
 ): McpServer {
   const { request } = runtime;
   const server = new McpServer({ name: pkg.name, version: pkg.version });
@@ -38,7 +40,10 @@ export function createStudioMcpServer(
   }, callback: (args: z.output<z.ZodObject<T>>) => Promise<CallToolResult>) => {
     const schema = z.object(config.inputSchema).strict();
     return server.registerTool<z.ZodRawShape, typeof schema>(name, { ...config, inputSchema: schema },
-      (args, extra) => requestSignals.run(extra.signal, () => callback(args as z.output<z.ZodObject<T>>)));
+      (args, extra) => requestSignals.run(extra.signal, async () => {
+        const reply = await callback(args as z.output<z.ZodObject<T>>);
+        return profile === "compact" ? compactReply(name, reply) : reply;
+      }));
   };
   const onClose = server.server.onclose;
   server.server.onclose = () => {

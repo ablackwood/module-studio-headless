@@ -22,6 +22,7 @@ const report = {
   engine: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   node: process.version,
   tokenizer: 'o200k_base',
+  profile: process.env.STUDIO_BENCH_PROFILE || 'classic',
   cases: [],
 };
 for (const name of cases) {
@@ -32,7 +33,7 @@ for (const name of cases) {
 
   try {
     await client.connect(
-      new StdioClientTransport({ command: process.execPath, args: [resolve('bin/mcp.mjs')] }),
+      new StdioClientTransport({ command: process.execPath, args: [resolve('bin/mcp.mjs'), ...(process.env.STUDIO_BENCH_PROFILE ? ['--compact'] : [])] }),
     );
     if (!report.catalog) {
       const { tools } = await client.listTools();
