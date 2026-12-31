@@ -19,3 +19,21 @@ export function beam(
     rot: [0, 0, round((Math.atan2(y - h, x - a) * 180) / Math.PI)],
   };
 }
+import type { Machine } from './schema';
+export function* instances(m: Machine) {
+  for (const block of m.blocks) {
+    for (const side of block.pair ? [-1, 1] : [1]) {
+      const name = (s: string) =>
+        block.pair
+          ? s.includes('_side')
+            ? s.replace('_side', side === 1 ? '1' : '0')
+            : s + (side === 1 ? '1' : '0')
+          : s;
+      const xyz = ([x, y, z]: number[]) => [x, y, z * side];
+      for (const item of block.items) {
+        if (block.pair && 'joint' in item) throw Error('Declare separate joint frames before paired parts');
+        yield { item, side, parent: block.parent, name, xyz };
+      }
+    }
+  }
+}
