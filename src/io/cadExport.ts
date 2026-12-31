@@ -24,6 +24,7 @@ export class CadExportError extends Error {
 }
 export async function prepareCadExport(project: Project, rootId: string, options: {
   cadDetail?: CadDetail; cadQuality?: CadExportQuality; bodyQuality?: Record<string, CadExportQuality>;
+  profile?: string;
   geometrySimplification?: GeometrySimplification;
 }, signal?: AbortSignal) {
   const bodies: string[] = [];
@@ -50,7 +51,7 @@ export async function prepareCadExport(project: Project, rootId: string, options
   for (const bodyId of bodies) {
     const object = objects[bodyId], source = sources[object.sourceId!];
     if (source.type !== 'cad') {
-      if (options.cadQuality && options.cadQuality.preset !== 'native') warnings.push(`Mesh "${object.name}" (${bodyId}) is unchanged: CAD quality does not implement mesh LOD.`);
+      if (!options.profile && options.cadQuality && options.cadQuality.preset !== 'native') warnings.push(`Mesh "${object.name}" (${bodyId}) is unchanged: CAD quality does not implement mesh LOD.`);
       continue;
     }
     const quality = options.bodyQuality?.[bodyId] ?? options.cadQuality ?? { preset: 'native' };

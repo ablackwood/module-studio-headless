@@ -13,6 +13,7 @@ export const cadQualityInput = z.object({
   chordError: z.number().min(.000001).max(.1).optional().describe('Meters; Native rejects this field.'),
 }).strict();
 export const exportOptionsInput = z.object({
+  profile: z.enum(['preview', 'mobile', 'game', 'high', 'manufacturing']).optional(),
   optimizeMeshes: z.boolean().optional(), cadDetail: cadDetailInput.optional(),
   cadQuality: cadQualityInput.optional(), bodyQuality: z.record(z.string().min(1).max(200), cadQualityInput).optional(),
 }).strict();

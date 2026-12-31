@@ -63,3 +63,35 @@ it('welds only identical corners, including all shading, rig and morph attribute
   expect(g.morphAttributes.position[0].count).toBe(6);
   expect(g.groups[0].count).toBe(9);
 });
+import { StudioRuntime } from '../scripts/mcp-runtime';
+import { readExportOptions, exportGlb } from '../src/io/export';
+import { compileProcedural, procedural } from '../src/agent/procedural';
+async function scene() {
+  const rt = new StudioRuntime();
+  const built = rt.createAssembly(
+    compileProcedural(
+      procedural.parse({
+        name: 'Rollers',
+        nodes: [{ id: 'wheel', shape: 'cylinder', size: [1, 2, 1], grid: { count: 2, step: [2, 0, 0] } }],
+      }),
+    ),
+    4,
+    0,
+  );
+  if (!built.ok) throw Error(built.error);
+  return { project: rt.agentSnapshot().project, root: built.result.rootId };
+}
+it('samples round primitives without changing native geometry or suppressing CAD blends', async () => {
+  const { project, root } = await scene(),
+    before = JSON.stringify(project);
+  const costs = [];
+  for (const profile of ['preview', 'mobile', 'game', 'high', 'manufacturing'] as const) {
+    const options = readExportOptions({ profile });
+    expect(options.geometrySimplification).toBe('none');
+    costs.push((await exportGlb(project, root, options)).report.triangles);
+  }
+  // Two cylinders, each with 2n side triangles and two (n - 2) polygon caps.
+  expect(costs).toEqual([8, 12, 24, 48, 64].map(n => 2 * (2 * n + 2 * (n - 2))));
+  expect(JSON.stringify(project)).toBe(before);
+  expect(() => readExportOptions({ profile: 'constructor' })).toThrow();
+});

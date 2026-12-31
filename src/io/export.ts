@@ -33,7 +33,15 @@ import { canonicalExportGeometry } from './exportGeometry';
 export { disposeObjectResources, inspectGlb } from './runtime';
 
 export type GeometrySimplification = 'none' | 'suppressBlends' | 'filletsToChamfers';
+export const exportProfiles = {
+  preview: { sides: 8, corners: 1, preset: 'ultraLow' },
+  mobile: { sides: 12, corners: 1, preset: 'low' },
+  game: { sides: 24, corners: 2, preset: 'medium' },
+  high: { sides: 48, corners: 3, preset: 'high' },
+  manufacturing: { sides: 64, corners: 4, preset: 'veryHigh' },
+} as const;
 export interface ExportOptions {
+  profile?: keyof typeof exportProfiles;
   optimizeMeshes?: boolean; cadDetail?: CadDetail; cadQuality?: CadExportQuality; bodyQuality?: Record<string, CadExportQuality>;
   /** Explicit policy decouples sampling from legacy low/ultraLow shape variants. */
   geometrySimplification?: GeometrySimplification;
@@ -41,14 +49,18 @@ export interface ExportOptions {
 
 export function readExportOptions(value: unknown): ExportOptions {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-    Object.keys(value).some(key => !['optimizeMeshes', 'cadDetail', 'cadQuality', 'bodyQuality', 'geometrySimplification'].includes(key))) throw new Error('Export options must contain only optimizeMeshes, cadDetail, cadQuality, bodyQuality and geometrySimplification.');
+    Object.keys(value).some(key => !['profile', 'optimizeMeshes', 'cadDetail', 'cadQuality', 'bodyQuality', 'geometrySimplification'].includes(key))) throw new Error('Export options must contain only profile, optimizeMeshes, cadDetail, cadQuality, bodyQuality and geometrySimplification.');
   const options = value as ExportOptions;
   if (options.optimizeMeshes !== undefined && typeof options.optimizeMeshes !== 'boolean') {
     throw new Error('optimizeMeshes must be boolean.');
   }
   if (options.geometrySimplification !== undefined && !['none', 'suppressBlends', 'filletsToChamfers'].includes(options.geometrySimplification))
     throw new Error('geometrySimplification must be none, suppressBlends or filletsToChamfers.');
-  const cadQuality = options.cadQuality === undefined ? undefined : readCadExportQuality(options.cadQuality);
+  const { profile } = options;
+  if (profile !== undefined && (typeof profile !== 'string' || !Object.hasOwn(exportProfiles, profile)))
+    throw new Error('Unknown tessellation profile.');
+  const cadQuality = options.cadQuality !== undefined ? readCadExportQuality(options.cadQuality) :
+    profile && !options.cadDetail ? { preset: exportProfiles[profile].preset } : undefined;
   if (options.cadDetail && (cadQuality && cadQuality.preset !== 'native' || options.bodyQuality))
     throw new Error('cadDetail cannot be combined with explicit quality presets/body overrides; use chordError and facets.');
   let bodyQuality: Record<string, CadExportQuality> | undefined;
@@ -60,7 +72,7 @@ export function readExportOptions(value: unknown): ExportOptions {
       return [id, readCadExportQuality(quality)];
     }));
   }
-  return { optimizeMeshes: options.optimizeMeshes, ...(options.cadDetail === undefined ? {} : { cadDetail: readCadDetail(options.cadDetail) }),
+  return { ...(profile ? { profile, geometrySimplification: 'none' as const } : {}), optimizeMeshes: options.optimizeMeshes, ...(options.cadDetail === undefined ? {} : { cadDetail: readCadDetail(options.cadDetail) }),
     ...(cadQuality ? { cadQuality } : {}), ...(bodyQuality ? { bodyQuality } : {}),
     ...(options.geometrySimplification === undefined ? {} : { geometrySimplification: options.geometrySimplification }) };
 }
@@ -165,7 +177,7 @@ function metadata(object: SceneObject, rootId: string, included: Set<string>): M
 }
 
 /** Dedicated document-derived scene. Hidden viewport objects export; excluded branches do not. */
-export async function buildExportScene(project: Project, rootId: string, cadMetadata = new Map<string, CadExportMetadata>()): Promise<Group> {
+export async function buildExportScene(project: Project, rootId: string, cadMetadata = new Map<string, CadExportMetadata>(), profile?: ExportOptions['profile']): Promise<Group> {
   const cleanedSources = { ...project.geometrySourcesById };
   for (const [id, source] of Object.entries(cleanedSources)) if (source.type === 'cad') {
     const cleaned = cleanCadTessellation(source.display);
@@ -260,7 +272,16 @@ export async function buildExportScene(project: Project, rootId: string, cadMeta
     const object = project.objectsById[id];
     let node: Object3D = id === rootId ? root : object.kind === 'bone' ? skinBones.get(id)! : new Group();
     if (object.sourceId) {
-      const compiled = compileGeometry(object.sourceId, project);
+      const source = project.geometrySourcesById[object.sourceId];
+      let sampling = project;
+      // Change only directly exported primitives. Boolean inputs and vertex-bound rigs stay native.
+      if (profile && !object.skin && source.type === 'primitive' &&
+          ['cylinder','cone','sphere','torus','roundedBox'].includes(source.primitive)) {
+        const { sides, corners } = exportProfiles[profile];
+        const shape = source.primitive === 'roundedBox' ? { ...source, cornerSegments: corners } : { ...source, segments: sides };
+        sampling = { ...project, geometrySourcesById: { ...project.geometrySourcesById, [source.id]: shape } };
+      }
+      const compiled = compileGeometry(object.sourceId, sampling);
       const flatSlots = exportFlatShadingPolicy(compiled, project, object.materialId);
       const normalSlots = exportNormalMappingPolicy(compiled, project, object.materialId);
       const geometryKey = object.skin ? `skin:${id}` : JSON.stringify([object.sourceId, flatSlots, normalSlots]);
@@ -647,7 +668,7 @@ export async function exportGlb(project: Project, rootId: string, options: Expor
   const prepared = await prepareCadExport(prepareMechanismExportProject(project, rootId), rootId, resolvedOptions, signal);
   const exportProject = prepared.project, cadReport = prepared.reports;
   if (signal?.aborted) throw new Error('CANCELLED: export cancelled.');
-  const scene = await buildExportScene(exportProject, rootId, prepared.metadata);
+  const scene = await buildExportScene(exportProject, rootId, prepared.metadata, resolvedOptions.profile);
   let loaded: Group | undefined;
   try {
     let optimization: ExportReport['optimization'];
