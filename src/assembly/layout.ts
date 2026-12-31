@@ -6,6 +6,8 @@ const ref = z.string().regex(/^[a-zA-Z][\w-]{0,39}(?:\.[a-zA-Z][\w-]{0,39})?$/);
 const vec = z.tuple([z.number(), z.number(), z.number()]);
 const target = z.strictObject({
   to: ref,
+  side: z.enum(['left', 'right', 'bottom', 'top', 'back', 'front']).optional(),
+  gap: z.number().nonnegative().optional(),
   axes: z
     .string()
     .regex(/^[xyz]{1,3}$/)
@@ -61,8 +63,21 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
   for (const [key, raw] of Object.entries(plan.place ?? {})) {
     const rule = typeof raw === 'string' ? { to: raw } : raw;
     const item = get(key.split('.')[0]);
-    const delta = anchor(rule.to)
-      .sub(anchor(key))
+    let source = key,
+      destination = rule.to;
+    const extra = new Vector3();
+    if (rule.side) {
+      if (key.includes('.') || rule.to.includes('.')) throw Error('Relative sides require member IDs');
+      const faces = ['left', 'right', 'bottom', 'top', 'back', 'front'];
+      const index = faces.indexOf(rule.side);
+      source += '.' + faces[index ^ 1];
+      destination += '.' + rule.side;
+      extra.setComponent(index >> 1, (index % 2 ? 1 : -1) * (rule.gap ?? 0));
+      if (rule.axes && !rule.axes.includes('xyz'[index >> 1])) throw Error('Relative axis excluded');
+    } else if (rule.gap !== undefined) throw Error('Gap requires a side');
+    const delta = anchor(destination)
+      .sub(anchor(source))
+      .add(extra)
       .add(new Vector3(...(rule.offset ?? [0, 0, 0])));
     if (rule.axes)
       for (const [i, axis] of [...'xyz'].entries()) if (!rule.axes.includes(axis)) delta.setComponent(i, 0);
