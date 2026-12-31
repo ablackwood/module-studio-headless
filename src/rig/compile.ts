@@ -1,3 +1,4 @@
+import { ram, installRam } from './ram';
 import { arm, installArm } from './ik';
 import { Drivers, link } from './graph';
 import { customAssembly } from '../agent/customAssembly';
@@ -6,6 +7,7 @@ import { arrange, layout, type Model } from '../assembly/layout';
 import { id } from './motion';
 export const rigSchema = z.strictObject({
   ik: z.array(arm).max(12).optional(),
+  rams: z.array(ram).max(12).optional(),
   links: z.record(id, link).optional(),
   pivots: z.record(id, z.string().min(1).max(81)).optional(),
 });
@@ -22,6 +24,7 @@ export function compileRig(input: Model, rig: Rig, design?: z.infer<typeof layou
   for (const [name, { from, ratio }] of Object.entries(rig.links ?? {}))
     graph.add(name, [from], () => graph.joint(from).keys.map((k) => ({ ...k, value: k.value * ratio })));
   for (const a of rig.ik ?? []) installArm(graph, a);
+  for (const r of rig.rams ?? []) installRam(graph, model, r);
   graph.solve();
   return customAssembly.parse(model);
 }

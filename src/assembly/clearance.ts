@@ -10,7 +10,7 @@ export const checkOptions = z.strictObject({
   poses: z.array(z.number().min(0).max(1)).min(1).max(33).default([0]),
   limit: z.number().int().min(1).max(100).default(16),
 });
-function pose(model: Model, t: number) {
+export function frames(model: Model, t: number, overrides:Record<string,number>={}) {
   const transforms = new Map<string, Matrix4>();
   function local(parent: string | undefined, at: number[]) {
     const m = new Matrix4().makeTranslation(at[0], at[1], at[2]);
@@ -24,7 +24,7 @@ function pose(model: Model, t: number) {
       ),
       a = j.keys[k - 1],
       b = j.keys[k];
-    const value = a.value + ((b.value - a.value) * (t - a.at)) / (b.at - a.at);
+    const value = Object.hasOwn(overrides,j.id) ? overrides[j.id] : a.value + ((b.value - a.value) * (t - a.at)) / (b.at - a.at);
     const axis = new Vector3(...j.axis).normalize();
     const change =
       j.motion === 'rotate'
@@ -32,9 +32,15 @@ function pose(model: Model, t: number) {
         : new Matrix4().makeTranslation(axis.multiplyScalar(value));
     transforms.set(j.id, local(j.parent, j.pivot).multiply(change));
   }
+  return transforms;
+}
+export function pose(model:Model,t:number){
+  const transforms=frames(model,t)
   return model.parts.map((p) => {
     const [x, y, z] = (p.rotation ?? [0, 0, 0]).map((a) => (a * Math.PI) / 180);
-    const m = local(p.parent, p.position).multiply(new Matrix4().makeRotationFromEuler(new Euler(x, y, z)));
+    const m = new Matrix4().makeTranslation(...p.position);
+    if(p.parent)m.premultiply(transforms.get(p.parent)!);
+    m.multiply(new Matrix4().makeRotationFromEuler(new Euler(x, y, z)));
     const size = new Vector3(...p.dimensions);
     if (p.shape === 'cone') size.x = size.z = Math.max(size.x, size.z);
     const center = new Vector3().setFromMatrixPosition(m);

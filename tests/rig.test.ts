@@ -38,3 +38,16 @@ it('reaches a planar target and refuses impossible reaches', () => {
   expect(solve(1).joints.map((j) => Math.round(j.keys[1].value))).toEqual([90, -90]);
   expect(() => solve(3)).toThrow(/Unreachable/);
 });
+it('solves a swivel and piston and detects overtravel', () => {
+  const solve = (stroke: number) =>
+    rig(
+      [
+        ...joint('boom', 30),
+        ...joint('base', 'auto', { at: [0, -1, 0] }),
+        ...joint('rod', 'auto', { parent: 'base', axis: [Math.SQRT1_2, Math.SQRT1_2, 0], motion: 'translate' }),
+      ],
+      { rig: { rams: [{ base: 'base', slide: 'rod', target: 'boom', pin: [1, 0, 0], stroke }] } },
+    );
+  expect(solve(1).joints[2].keys[12].value).toBeCloseTo(Math.sqrt(3) - Math.sqrt(2), 5);
+  expect(() => solve(0.1)).toThrow(/stroke/);
+});
