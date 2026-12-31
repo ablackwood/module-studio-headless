@@ -10,3 +10,14 @@ it('resolves forward dependencies and rejects invalid or unsafe expressions', ()
     expect(() => build([{ ...box, size: [bad, 1, 1] }])).toThrow();
   expect(() => build([box], { vars: { a: 'b', b: 'a' } })).toThrow(/Cyclic/);
 });
+
+it('uses linear vectors and partial X-Z-Y grids with stable identities', () => {
+  const { parts } = build([
+    { ...box, grid: { count: 2, step: [2, 1, -1] } },
+    { ...box, id: 'brick', grid: { count: [2, 3, 2], step: [1, 3, 2], take: 5 } },
+  ]);
+  expect(parts[1].position).toEqual([2, 1, -1]);
+  expect(parts[6]).toMatchObject({ id: 'brick4', position: [0, 3, 0] });
+  for (const n of [0, 1.1, 97, 1e8])
+    expect(() => build([{ ...box, grid: { count: n, step: [1, 0, 0] } }])).toThrow();
+});

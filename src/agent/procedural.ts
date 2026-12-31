@@ -5,7 +5,9 @@ import { customAssembly } from './customAssembly';
 const scalar = z.union([z.number(), z.string().min(1).max(512)]);
 const vec = z.tuple([scalar, scalar, scalar]);
 const variables = z.record(z.string().refine(validParameterName), scalar);
+const grid = z.strictObject({ count: z.union([scalar, vec]), step: vec, take: scalar.optional() });
 const common = {
+  grid: grid.optional(),
   id: z.string().min(1).max(80),
   at: vec.optional(),
   parent: z.string().max(80).optional(),
@@ -15,7 +17,18 @@ const part = z.strictObject({
   size: vec,
   shape: customAssembly.shape.parts.element.shape.shape.optional(),
   rot: vec.optional(),
-  color: z.string().optional(),
+  color: z
+    .union([
+      z.string(),
+      z.strictObject({
+        palette: z
+          .array(z.string().regex(/^#[0-9a-fA-F]{6}$/))
+          .min(1)
+          .max(32),
+        index: scalar,
+      }),
+    ])
+    .optional(),
   metalness: scalar.optional(),
 });
 export const procedural = z.strictObject({
@@ -58,23 +71,64 @@ function scope(defs: Record<string, Scalar>, base: Scope = new Map()) {
   return env;
 }
 
+type Node = z.infer<typeof part>;
+function count(n: number, max = 184) {
+  if (!Number.isSafeInteger(n) || n < 1 || n > max) throw Error('Count must be an integer from 1 to ' + max);
+  return n;
+}
+function finish(color: Node['color'], env: Scope) {
+  if (typeof color !== 'object') return color;
+  const i = value(color.index, env),
+    n = color.palette.length;
+  if (!Number.isSafeInteger(i)) throw Error('Palette index must be an integer');
+  return color.palette[((i % n) + n) % n];
+}
+type Placement = { env: Scope; suffix: string; offset: Triple };
+function* placements(node: Node, base: Scope): Generator<Placement> {
+  if (node.grid) {
+    const { step, count: qty, take } = node.grid;
+    const linear = !Array.isArray(qty);
+    const dims = linear ? [count(value(qty, base)), 1, 1] : vector(qty, base).map((n) => count(n));
+    const [nx, ny, nz] = dims,
+      capacity = nx * ny * nz;
+    const total = count(take === undefined ? capacity : value(take, base), Math.min(184, capacity));
+    const delta = vector(step, base);
+    for (let i = 0; i < total; i++) {
+      const x = i % nx,
+        z = Math.floor(i / nx) % nz,
+        y = Math.floor(i / (nx * nz));
+      const env = scope({ i, x, y, z }, base);
+      const offset = delta.map((n, k) => n * (linear ? i : [x, y, z][k])) as Triple;
+      yield { env, suffix: String(i), offset };
+    }
+    return;
+  }
+  yield { env: base, suffix: '', offset: [0, 0, 0] };
+}
+function add(a: Triple, b: Triple): Triple {
+  return a.map((v, i) => v + b[i]) as Triple;
+}
+
 // Expand into the same validated assembly format used by hand-authored jobs.
 export function compileProcedural(input: unknown): Assembly {
   const spec = procedural.parse(input);
-  const env = scope(spec.vars ?? {});
+  const base = scope(spec.vars ?? {});
   const output: Assembly = { kind: 'custom', name: spec.name, parts: [], joints: [] };
-  for (const node of spec.nodes) {
-    const position = vector(node.at, env);
-    output.parts.push({
-      id: node.id,
-      parent: node.parent,
-      shape: node.shape ?? 'box',
-      dimensions: vector(node.size, env),
-      position,
-      color: node.color,
-      rotation: node.rot ? vector(node.rot, env) : undefined,
-      metalness: node.metalness === undefined ? undefined : value(node.metalness, env),
-    });
-  }
+  for (const node of spec.nodes)
+    for (const spot of placements(node, base)) {
+      if (output.parts.length >= 96) throw Error('At most 96 parts');
+      const env = spot.env;
+      const position = add(vector(node.at, env), spot.offset);
+      output.parts.push({
+        id: node.id + spot.suffix,
+        parent: node.parent,
+        shape: node.shape ?? 'box',
+        dimensions: vector(node.size, env),
+        position,
+        color: finish(node.color, env),
+        rotation: node.rot ? vector(node.rot, env) : undefined,
+        metalness: node.metalness === undefined ? undefined : value(node.metalness, env),
+      });
+    }
   return customAssembly.parse(output);
 }
