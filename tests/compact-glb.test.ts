@@ -44,3 +44,22 @@ it('reuses mesh definitions after remapping all primitive and morph indices', ()
     { primitives: [{ attributes: { POSITION: 0 }, indices: 1, targets: [{ POSITION: 0 }] }] },
   ]);
 });
+import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { indexExactVertices } from '../src/io/indexVertices';
+it('welds only identical corners, including all shading, rig and morph attributes', () => {
+  const g = new BufferGeometry();
+  const attr = (i: number) =>
+    new Float32BufferAttribute(Array.from({ length: 7 }, (_, k) => [+(k === i), 0, 0]).flat(), 3);
+  g.setAttribute('position', attr(-1));
+  g.setAttribute('normal', attr(1));
+  g.setAttribute('uv', attr(2));
+  g.setAttribute('skinWeight', attr(3));
+  g.setAttribute('skinIndex', attr(4));
+  g.morphAttributes.position = [attr(5)];
+  g.setIndex([0, 1, 2, 3, 4, 5, 6, 1, 2]);
+  g.addGroup(0, 9, 0);
+  indexExactVertices(g);
+  expect(Array.from(g.index!.array)).toEqual([0, 1, 2, 3, 4, 5, 0, 1, 2]);
+  expect(g.morphAttributes.position[0].count).toBe(6);
+  expect(g.groups[0].count).toBe(9);
+});

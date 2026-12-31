@@ -1,3 +1,4 @@
+import { indexExactVertices } from './indexVertices';
 import { compactGlb } from './compactGlb';
 import {
   AnimationClip, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoadingManager, Material, Matrix4, Mesh,
@@ -134,6 +135,7 @@ function geometryForExport(source: BufferGeometry, flatSlots: readonly boolean[]
       if (b.sub(a).cross(c.sub(a)).lengthSq() === 0)
         throw new Error(`Export normal/UV preparation collapsed triangle ${i / 3} at Float32 precision. Select coarser detail; no nonzero-area source triangles were removed.`);
     }
+    indexExactVertices(prepared);
     return prepared;
   } catch (error) { prepared.dispose(); throw error; }
 }
