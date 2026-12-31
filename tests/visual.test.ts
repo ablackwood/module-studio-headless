@@ -20,3 +20,9 @@ it('prioritizes broad faces and fits translated models', () => {
   m.position.x = 32;
   expect(picture(m, 'iso', 128)).toEqual(original);
 });
+import { sheet } from '../src/visual/view';
+it('assembles arbitrary inspection views in row order', () => {
+  const img = PNG.sync.read(sheet(box(), ['iso', 'front', 'back'], 96));
+  expect([img.width, img.height]).toEqual([192, 192]);
+  expect(img.data.at(-1)).toBe(0);
+});

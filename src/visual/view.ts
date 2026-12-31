@@ -15,3 +15,21 @@ export function automatic(scene: Object3D): Angle[] {
   }));
   return ['iso', ...order.sort((a, b) => b.area - a.area).map((x) => x.view)];
 }
+import { PNG } from 'pngjs';
+export function grid(tiles: Buffer[], columns = 2) {
+  if (!tiles.length || columns < 1 || !Number.isInteger(columns)) throw Error('Invalid contact sheet');
+  const { width, height } = PNG.sync.read(tiles[0]);
+  const image = new PNG({ width: width * columns, height: height * Math.ceil(tiles.length / columns) });
+  tiles.forEach((bytes, i) => {
+    const p = PNG.sync.read(bytes);
+    if (p.width !== width || p.height !== height) throw Error('Mismatched tile size');
+    PNG.bitblt(p, image, 0, 0, width, height, (i % columns) * width, Math.floor(i / columns) * height);
+  });
+  return PNG.sync.write(image);
+}
+export function sheet(scene: Object3D, views = automatic(scene), size = 384, fill = 0.86) {
+  return grid(
+    views.map((view) => picture(scene, view, size, undefined, fill)),
+    Math.min(2, views.length),
+  );
+}
