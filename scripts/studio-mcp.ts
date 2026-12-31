@@ -1,3 +1,6 @@
+import {inspectFile,fixFile} from './quality';
+import {options as qualityChecks} from '../src/qa/report';
+import {assertSafeOutputPath as qualityPath} from './mcp-runtime';
 import {RigController,instant,controls} from '../src/rig/runtime';
 import {inspection,inspectMotion} from '../src/rig/inspect';
 import {AssemblyPlans} from '../src/assembly/rebuild';
@@ -576,6 +579,14 @@ export function createStudioMcpServer(
     return { ...response, content: [...response.content, ...images] };
   });
 
+  tool('inspect_model_file',{
+    description:'Check rigid texture-free GLB or binary STL geometry. Units in meters. Optional dimensions, connection, collision, alignment, motion and printing. Review is advisory.',
+    inputSchema:{filePath:z.string().min(1).max(4096),checks:qualityChecks.optional()},annotations:readOnly
+  },args=>invokeRuntime(()=>inspectFile(args.filePath,args.checks)));
+  tool('repair_stl_copy',{
+    description:'Correct binary STL facet normals and remove redundant facets in a new validated file. Never overwrites.',
+    inputSchema:{filePath:z.string().min(1).max(4096),outputPath:z.string().min(1).max(4096)},annotations:edit
+  },args=>invokeRuntime(()=>fixFile(args.filePath,qualityPath(args.outputPath,'.stl'))));
   tool('assess_model_quality', {
     description: 'Measure an in-memory GLB against rest dimensions, CAD sampling, triangles, bytes, draw calls and warnings. Inspect passed and failures. Does not write files.',
     inputSchema: { rootId: objectId, targets: qualityTargets }, annotations: readOnly,

@@ -178,6 +178,10 @@ for (const name of cases) {
 
 const { verify } = await import(loader ? './loader/verify.mjs' : './verify.mjs');
 await verify(out);
+if (process.env.STUDIO_BENCH_QA === '1') {
+  const { quality } = await import('./quality.mjs');
+  await quality(out, loader);
+}
 const checks = await json(join(out, 'checks.json'));
 const replay = [];
 for (const name of cases) {

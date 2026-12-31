@@ -88,3 +88,51 @@ it('repairs a copy, drops exact repeats and refuses holes', () => {
   broken.writeUInt32LE(11, 80);
   expect(() => repair(broken)).toThrow(/manual/);
 });
+import { audit } from '../src/qa/report';
+import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { StudioRuntime } from '../scripts/mcp-runtime';
+import { createStudioMcpServer } from '../scripts/studio-mcp';
+it('caps detail while retaining hard errors before reviews', () => {
+  const root = new Group().add(box('a'), box('b', 0.2));
+  expect(
+    audit(root, [], { limit: 1, collision: {}, dimensions: [{ size: [5, 1, 1], tolerance: 0 }] }),
+  ).toMatchObject({ status: 'fail', errors: 1, reviews: 1, omitted: 1, issues: [{ code: 'size.x' }] });
+  expect(audit(root, [], { limit: 0, collision: {} })).toMatchObject({ status: 'review', issues: [], omitted: 1 });
+});
+it('checks STL in meters through the compact gateway and refuses overwrite', async () => {
+  const runtime = new StudioRuntime(),
+    server = createStudioMcpServer(runtime, undefined, 'agent'),
+    client = new Client({ name: 'qa', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  const dir = await mkdtemp(join(tmpdir(), 'qa-')),
+    filePath = join(dir, 'part.stl'),
+    outputPath = join(dir, 'fixed.stl');
+  try {
+    const data = Buffer.from(new STLExporter().parse(box('cube'), { binary: true }).buffer);
+    await writeFile(filePath, data);
+    const call = async (tool: string, args: object) => {
+      const reply = await client.callTool({
+        name: 'studio_call',
+        arguments: { tool, args: { filePath, ...args } },
+      });
+      return JSON.parse((reply.content as { text: string }[])[0].text);
+    };
+    expect(await call('inspect_model_file', { checks: { printing: {} } })).toMatchObject({
+      ok: true,
+      result: { status: 'pass', size: [0.001, 0.001, 0.001] },
+    });
+    expect(await call('repair_stl_copy', { outputPath })).toMatchObject({ ok: true });
+    expect(await call('repair_stl_copy', { outputPath })).toMatchObject({ ok: false });
+    expect(await readFile(filePath)).toEqual(data);
+    expect(runtime.agentSnapshot().revision).toBe(0);
+  } finally {
+    await client.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

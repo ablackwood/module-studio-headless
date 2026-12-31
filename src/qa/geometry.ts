@@ -12,7 +12,7 @@ export function bodies(root: Object3D) {
     used = new Set<string>();
   root.traverse((m) => {
     if (!(m instanceof Mesh)) return;
-    if (m.isSkinnedMesh || 'isInstancedMesh' in m || m.morphTargetInfluences?.length)
+    if ('isSkinnedMesh' in m || 'isInstancedMesh' in m || m.morphTargetInfluences?.length)
       throw Error('Requires static or rigid meshes');
     const name = m.name || 'mesh',
       box = new Box3();
