@@ -31,3 +31,26 @@ export function explode(scene: Group, factor: number) {
   scene.updateMatrixWorld(true);
   return scene;
 }
+import type { Finding } from '../qa/geometry';
+export function highlight(scene: Group, issues: Finding[]) {
+  const marked: string[] = [];
+  for (const mesh of scene.children) {
+    if (!(mesh instanceof Mesh)) continue;
+    const matches = issues.filter(
+      (f) =>
+        f.subject === '*' ||
+        f.subject === mesh.name ||
+        f.subject
+          .replace(/^.*@[0-9.]+:/, '')
+          .split('/')
+          .includes(mesh.name),
+    );
+    if (matches.length) {
+      mesh.material = new MeshStandardMaterial({
+        color: matches.some((f) => f.level === 'error') ? 0xff3044 : 0xffa115,
+      });
+      marked.push(mesh.name);
+    }
+  }
+  return marked;
+}

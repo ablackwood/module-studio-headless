@@ -60,3 +60,11 @@ it('uses a common camera so resizing or translating cannot disappear', () => {
   expect(compare(box(), box(), 'front', 96).changed).toBe(0);
   expect(compare(box(), box('moved', 1), 'front', 96).changed).toBeGreaterThan(100);
 });
+import { highlight } from '../src/visual/parts';
+import { audit } from '../src/qa/report';
+it('highlights both sides of a QA overlap while retaining source colors', () => {
+  const root = new Group().add(box('a'), box('b', 1), box('c', 5));
+  const scene = isolate(root);
+  expect(highlight(scene, audit(root, [], { collision: {} }).issues)).toEqual(['a', 'b']);
+  expect((root.children[0] as Mesh<BoxGeometry, MeshStandardMaterial>).material.color.getHex()).toBe(0x2288ee);
+});
