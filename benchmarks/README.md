@@ -1,0 +1,100 @@
+# Module Studio benchmark suite v1
+
+The five briefs are fixed. Keep the original workflows for regression testing and supply separate candidate workflows when a new interface can complete the same task more cheaply. The main score is text tokens per verified job. Also record bytes, triangles, warning count, elapsed time, images, calls and pass rate. A reduced score requires equivalent output.
+
+## Reproduce
+
+Place this directory under the repository root. Use Node 24.24.0 for consistency with the recorded baseline. Run the commands from the repository root. Each destination must be new.
+
+```sh
+npm ci
+npm ci --prefix benchmarks
+node --import tsx benchmarks/run.mjs output/trial1
+node --import tsx benchmarks/run.mjs output/trial2
+node --import tsx benchmarks/run.mjs output/trial3
+node --import tsx benchmarks/compare.mjs output/trial1 output/trial2 output/trial3
+```
+
+Each case starts a fresh MCP server. The second case reads the first case's saved project. The runner records every call in a case JSON file, stores exports in the run's output directory and writes metrics.json only after all five checks pass. The rejected edit must fail with the expected code. Unexpected failures stop the run. Record these failures in the evaluation log, including the cost of any retries. The suite never edits the reference baseline automatically.
+
+To test compact recipes, copy workflows into a candidate directory, replace the authoring steps, update result references and keep the same deliverables. Run the following from the repository root.
+
+```sh
+node --import tsx benchmarks/run.mjs output/new1 candidate
+node --import tsx benchmarks/compare.mjs output/new1
+```
+
+One trial is a smoke test. Use at least three for a comparison. The runner uses the CLI-style $from convention, with one extra expectError field for negative cases. Only run trusted workflows because the engine can write local files. The verifier expects the current named measurement and validation results. When a future combined tool changes those response shapes, adapt the extraction of evidence while preserving the independent geometry and motion checks.
+
+## Five design briefs and acceptance criteria
+
+### 01 · Simple printable part
+
+Create an editable 110 × 30 × 5 mm mounting plate. Center the lower face on the origin. Place two through-holes of diameter 4.6 mm at X = ±34 mm, Y = 0. Save the source and a millimeter STL. Verify the analytic solid volume to 0.0005 mm³ and the STL bounds, orientation, paired edges and hole rings on both faces. STL volume tolerance is 3 mm³ and minimum sampled bore radius is 2.29 mm.
+
+This isolates the cost of authoring a simple feature family and asking for dimensions.
+
+### 02 · Revision and recovery
+
+In a fresh process, open the first plate. Preview a change to 72 mm pitch and 0.25 in thickness, then commit it. Save a separate project, sheet and STL. Attempt to change thickness to 6 mm and pitch to 110 mm in a single edit. Reject it without changing either parameter. Check that the preview did not advance revision, the commit advanced once, parameter and feature IDs survived, the rejection points to the first hole and the edited plate measures 6.35 mm with centers at ±36 mm. Reuse the first case's mesh checks.
+
+This measures context recovery, partial changes, unit conversion, error reporting and rollback. Only the cost after reopening belongs to this case, including the open call.
+
+### 03 · Repeated static assembly
+
+Make a 1.2 × 0.8 m pallet with three runners and five deck boards. Stack 73 individually addressable bricks of 194 × 65 × 94 mm on 200 × 100 mm centers. Fill six columns by four rows per layer, X first, from the negative X and Z corner. The fourth layer contains one brick. Preserve all 81 named mesh bodies across save, reopen and GLB export. Check every world-space size and center, the 385 mm loaded height and the absence of animation. Include a sheet.
+
+This tests array generation, partial layers, reuse and the cost of reporting repetitive exports. The intentionally uneven load tests placement logic only.
+
+### 04 · Solver-driven assembly
+
+Build a nine-body lift with a one-meter arm, 60° travel, a four-second cycle and a cylinder constrained to the arm. Deliver a saved project, three pose sheets, GLB and matching runtime rig. Check 101 control samples for a valid envelope and residual below 1e-8. Verify the sidecar against the GLB. Independently play all three animation channels at 1,001 times, requiring less than 0.1 mm pin error and 362.19 ± 0.01 mm stroke.
+
+This measures the value of a specialized recipe, kinematic verification and delivery of linked assets.
+
+### 05 · Custom multi-body excavator
+
+Build a 41-body tracked excavator with a cab, engine, six rollers, boom, stick and five-tooth bucket. Animate ten revolute joints over six seconds. The four nested joints are slew, boom, stick and bucket curl. Each roller has a visible off-axis mark. Export a project, GLB and two sheets. Sample 121 poses including both endpoints. Compare the center tooth and six roller marks with independent forward kinematics to 0.1 mm, and verify that the base stays fixed.
+
+| Time in seconds | Slew | Boom | Stick | Curl | Each roller |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 0 | 0 | 0 | 0 |
+| 1.5 | 0 | 8 | −12 | −22 | 90 |
+| 3 | 45 | 22 | −18 | −35 | 90 |
+| 4.5 | 45 | 12 | 5 | 10 | 0 |
+| 6 | 0 | 0 | 0 | 0 | 0 |
+
+Angles are degrees with linear interpolation. Y is up. Slew rotates around Y at (0, 0.74, 0) m. The three arm joints rotate about local Z at successive offsets (0.55, 0.60, 0), (1.55, 1.05, 0), (0.60, −1.38, 0) m. The tooth center is (0.48, −0.41, 0) m from the curl pivot. This is an articulation fixture. It does not simulate track traction, digging forces or hydraulic physics.
+
+## Counting method
+
+The metric is the sum of o200k_base tokens in each minified JSON tool request and text result. Requests retain symbolic references and relative paths as an agent writing a job would. Responses retain UUIDs with the output directory normalized to <run>. Identifier tokenization varies. The comparison reports medians and sums the five case medians. Times cover the step loop, including token counting, excluding server startup, tool discovery and the independent verifier. The full schema catalog is measured separately. No assumption is made about client-side caching or lazy discovery.
+
+Images are counted separately. Transport wrappers, model reasoning, shell code, chat history and image tokens are outside this replay measure. The replay is useful for interface efficiency. It cannot establish the cost of an autonomous agent working from scratch.
+
+## Paired full-agent study
+
+Use the same design briefs, dimensioned reference data, model, tool permissions, output quality and time and token limits. Run fresh sessions in randomized order. Do not supply the completed modeling jobs as solutions. Give case 02 the editable source from case 01 in the corresponding toolchain. Require equivalent editable source, geometry, motion, views and validation evidence in the scratch arm. Score platform-specific file formats separately. Include every attempt in the token log. If deliverables differ materially, do not compare the costs.
+
+The three modes are scratch (ordinary coding harness without Module Studio), studio (frozen fcb89f9) and candidate (improved engine). Use provider-reported usage with input and output inclusive of overhead exactly once. Keep cached input, image and reasoning breakdowns separately. A human or equivalent independent verifier must approve each output before setting pass to true. Record at least three paired trials per case and mode in a JSON array, with one object like the following per trial.
+
+```json
+{"task":"pallet","mode":"scratch","trial":1,"model":"model-version","budget":50000,"input":9000,"output":3800,"pass":true}
+```
+
+The numbers above illustrate the format. Run `node benchmarks/agent-score.mjs trials.json` to include tokens consumed by failed attempts in the cost per successful task. The scorer suppresses savings claims when candidate pass counts fall below the comparison arm. Review preview quality, export size and performance alongside token counts.
+
+## Baseline at fcb89f9
+
+Three consecutive runs passed all five cases. Each row is the median for that case. The total is the sum of the five medians. The 89-tool catalog measured 93,681 tokens and is excluded from the workflow totals.
+
+| Case | Requests | Responses | Text total | Calls | Images | Time in ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create | 271 | 2,331 | 2,602 | 5 | 0 | 2,032 |
+| Edit | 329 | 5,012 | 5,341 | 12 | 1 | 3,365 |
+| Pallet | 3,813 | 8,441 | 12,254 | 7 | 1 | 3,288 |
+| Lift | 376 | 2,852 | 3,228 | 12 | 3 | 3,709 |
+| Excavator | 3,038 | 4,898 | 7,936 | 8 | 2 | 4,272 |
+| Total | 7,827 | 23,534 | 31,361 | 44 | 7 | 16,666 |
+
+The three GLBs passed validation with zero reported warnings. The 81-body pallet used 972 triangles, the lift 1,396 and the excavator 1,956. Maximum pin error was 0.07643 mm. The excavator's largest measured tracking error was 0.00012 mm. These numbers are reproducibility checks for the supplied simplified rigs.

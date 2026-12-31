@@ -1,0 +1,93 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { getEncoding } from 'js-tiktoken';
+import { resolve, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const cases = ['plate-create', 'plate-edit', 'pallet', 'hydraulic-lift', 'excavator'];
+const out = resolve(process.argv[2] ?? 'output/benchmark-' + Date.now());
+const workflows = resolve(process.argv[3] ?? join(here, 'workflows'));
+const json = async (path) => JSON.parse(await readFile(path, 'utf8'));
+const save = (name, obj) => writeFile(join(out, name + '.json'), JSON.stringify(obj, null, 2) + '\n');
+await mkdir(dirname(out), { recursive: true });
+await mkdir(out);
+const enc = getEncoding('o200k_base');
+const count = (x) => enc.encode(JSON.stringify(x), [], []).length;
+const report = {
+  version: 1,
+  engine: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  node: process.version,
+  tokenizer: 'o200k_base',
+  cases: [],
+};
+for (const name of cases) {
+  const steps = await json(join(workflows, name + '.json'));
+  const client = new Client({ name: 'studio-bench', version: '1' });
+  const results = [],
+    trace = [];
+
+  try {
+    await client.connect(
+      new StdioClientTransport({ command: process.execPath, args: [resolve('bin/mcp.mjs')] }),
+    );
+    if (!report.catalog) {
+      const { tools } = await client.listTools();
+      report.catalog = { tools: tools.length, tokens: count(tools) };
+    }
+    const ready = performance.now();
+    for (const { tool, args = {}, expectError } of steps) {
+      const request = JSON.parse(JSON.stringify(args), (_, v) =>
+        v?.$from ? v.$from.split('.').reduce((a, k) => a[k], results) : v,
+      );
+      for (const k of ['filePath', 'outputPath']) if (request[k]) request[k] = resolve(out, request[k]);
+      const start = performance.now();
+      const reply = await client.callTool({ name: tool, arguments: request }, undefined, { timeout: 120000 });
+      const ms = Math.round(performance.now() - start);
+      const images = reply.content.filter((b) => b.type === 'image').length;
+      assert.equal(reply.content.length, 1 + images);
+      assert.equal(reply.content[0].type, 'text');
+      const data = JSON.parse(reply.content[0].text);
+      if (expectError) {
+        assert(reply.isError);
+        assert.equal(data.code, expectError);
+      } else assert(!reply.isError && data.ok, tool + ' ' + reply.content[0].text.slice(0, 400));
+      results.push(data);
+      trace.push({
+        tool,
+        images,
+        request: count({ tool, args }),
+        response: count(
+          JSON.parse(
+            JSON.stringify(data, (_, v) => (typeof v === 'string' ? v.replaceAll(out, '<run>') : v)),
+          ),
+        ),
+        ms,
+        error: data.code,
+      });
+    }
+    const ms = Math.round(performance.now() - ready);
+    await save(name, { results, trace });
+    const sum = (k) => trace.reduce((n, t) => n + t[k], 0);
+    const row = {
+      name,
+      calls: steps.length,
+      images: sum('images'),
+      request: sum('request'),
+      response: sum('response'),
+      total: sum('request') + sum('response'),
+      ms,
+    };
+    report.cases.push(row);
+    console.log(row);
+  } finally {
+    await client.close();
+  }
+}
+
+const { verify } = await import('./verify.mjs');
+await verify(out);
+await save('metrics', report);

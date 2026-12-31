@@ -1,0 +1,41 @@
+[
+  {
+    "tool": "create_mechanical_assembly",
+    "args": {
+      "recipe": { "kind": "hydraulic-lift", "armLength": 1, "liftDegrees": 60 },
+      "duration": 4, "expectedRevision": 0
+    }
+  },
+  { "tool": "validate_scene" },
+  { "tool": "save_project_file", "args": { "filePath": "output/hydraulic-lift/lift.moduleproj" } },
+  { "tool": "open_project_file", "args": { "filePath": "output/hydraulic-lift/lift.moduleproj" } },
+  { "tool": "describe_mechanism", "args": { "id": { "$from": "0.result.mechanismId" } } },
+  {
+    "tool": "validate_mechanism_envelope",
+    "args": { "id": { "$from": "0.result.mechanismId" }, "controlId": "lift", "min": 0, "max": 1, "samples": 101 }
+  },
+  {
+    "tool": "preview_mechanism_pose",
+    "args": { "id": { "$from": "0.result.mechanismId" }, "controls": { "lift": 1 } }
+  },
+  { "tool": "render_preview", "args": { "view": "sheet", "outputPath": "output/hydraulic-lift/lowered.png" } },
+  {
+    "tool": "render_preview",
+    "args": {
+      "view": "sheet", "outputPath": "output/hydraulic-lift/half.png",
+      "mechanismPose": { "id": { "$from": "0.result.mechanismId" }, "controls": { "lift": 0.5 } }
+    }
+  },
+  {
+    "tool": "render_preview",
+    "args": {
+      "view": "sheet", "outputPath": "output/hydraulic-lift/raised.png",
+      "jointAnimation": { "name": { "$from": "0.result.actionName" }, "time": 2 }
+    }
+  },
+  {
+    "tool": "export_glb_file",
+    "args": { "rootId": { "$from": "0.result.rootId" }, "outputPath": "output/hydraulic-lift/lift.glb", "runtimeRig": true }
+  },
+  { "tool": "validate_glb_file", "args": { "filePath": "output/hydraulic-lift/lift.glb" } }
+]

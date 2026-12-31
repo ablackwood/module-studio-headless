@@ -1,0 +1,1137 @@
+[
+  {
+    "tool": "create_mechanical_assembly",
+    "args": {
+      "recipe": {
+        "kind": "custom",
+        "name": "excavator",
+        "parts": [
+          {
+            "id": "base",
+            "shape": "box",
+            "dimensions": [
+              2.4,
+              0.34,
+              1.55
+            ],
+            "position": [
+              0,
+              0.57,
+              0
+            ],
+            "color": "#273242"
+          },
+          {
+            "id": "beltL",
+            "shape": "roundedBox",
+            "dimensions": [
+              2.96,
+              0.66,
+              0.38
+            ],
+            "position": [
+              0,
+              0.34,
+              -0.82
+            ],
+            "color": "#273242"
+          },
+          {
+            "id": "rollerL0rim",
+            "shape": "cylinder",
+            "dimensions": [
+              0.54,
+              0.42,
+              0.54
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "rollerL0",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "rollerL0mark",
+            "shape": "box",
+            "dimensions": [
+              0.2,
+              0.05,
+              0.44
+            ],
+            "position": [
+              0.105,
+              0,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "rollerL0"
+          },
+          {
+            "id": "rollerL1rim",
+            "shape": "cylinder",
+            "dimensions": [
+              0.54,
+              0.42,
+              0.54
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "rollerL1",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "rollerL1mark",
+            "shape": "box",
+            "dimensions": [
+              0.2,
+              0.05,
+              0.44
+            ],
+            "position": [
+              0.105,
+              0,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "rollerL1"
+          },
+          {
+            "id": "rollerL2rim",
+            "shape": "cylinder",
+            "dimensions": [
+              0.54,
+              0.42,
+              0.54
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "rollerL2",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "rollerL2mark",
+            "shape": "box",
+            "dimensions": [
+              0.2,
+              0.05,
+              0.44
+            ],
+            "position": [
+              0.105,
+              0,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "rollerL2"
+          },
+          {
+            "id": "beltR",
+            "shape": "roundedBox",
+            "dimensions": [
+              2.96,
+              0.66,
+              0.38
+            ],
+            "position": [
+              0,
+              0.34,
+              0.82
+            ],
+            "color": "#273242"
+          },
+          {
+            "id": "rollerR0rim",
+            "shape": "cylinder",
+            "dimensions": [
+              0.54,
+              0.42,
+              0.54
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "rollerR0",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "rollerR0mark",
+            "shape": "box",
+            "dimensions": [
+              0.2,
+              0.05,
+              0.44
+            ],
+            "position": [
+              0.105,
+              0,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "rollerR0"
+          },
+          {
+            "id": "rollerR1rim",
+            "shape": "cylinder",
+            "dimensions": [
+              0.54,
+              0.42,
+              0.54
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "rollerR1",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "rollerR1mark",
+            "shape": "box",
+            "dimensions": [
+              0.2,
+              0.05,
+              0.44
+            ],
+            "position": [
+              0.105,
+              0,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "rollerR1"
+          },
+          {
+            "id": "rollerR2rim",
+            "shape": "cylinder",
+            "dimensions": [
+              0.54,
+              0.42,
+              0.54
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "rollerR2",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "rollerR2mark",
+            "shape": "box",
+            "dimensions": [
+              0.2,
+              0.05,
+              0.44
+            ],
+            "position": [
+              0.105,
+              0,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "rollerR2"
+          },
+          {
+            "id": "ring",
+            "shape": "cylinder",
+            "dimensions": [
+              1.1,
+              0.17,
+              1.1
+            ],
+            "position": [
+              0,
+              0.085,
+              0
+            ],
+            "color": "#657282",
+            "parent": "slew"
+          },
+          {
+            "id": "platform",
+            "shape": "box",
+            "dimensions": [
+              2.5,
+              0.28,
+              1.7
+            ],
+            "position": [
+              -0.25,
+              0.31,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "slew"
+          },
+          {
+            "id": "engine",
+            "shape": "roundedBox",
+            "dimensions": [
+              1.1,
+              0.74,
+              1.55
+            ],
+            "position": [
+              -0.91,
+              0.82,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "slew"
+          },
+          {
+            "id": "cab",
+            "shape": "roundedBox",
+            "dimensions": [
+              0.9,
+              1.12,
+              0.65
+            ],
+            "position": [
+              0.2,
+              1.01,
+              0.48
+            ],
+            "color": "#43839b",
+            "parent": "slew"
+          },
+          {
+            "id": "roof",
+            "shape": "box",
+            "dimensions": [
+              1,
+              0.08,
+              0.74
+            ],
+            "position": [
+              0.2,
+              1.61,
+              0.48
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "mount",
+            "shape": "box",
+            "dimensions": [
+              0.4,
+              0.3,
+              0.4
+            ],
+            "position": [
+              0.55,
+              0.6,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "slew"
+          },
+          {
+            "id": "vent0",
+            "shape": "box",
+            "dimensions": [
+              0.055,
+              0.41,
+              0.03
+            ],
+            "position": [
+              -1.24,
+              0.82,
+              0.78
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "vent1",
+            "shape": "box",
+            "dimensions": [
+              0.055,
+              0.41,
+              0.03
+            ],
+            "position": [
+              -1.12,
+              0.82,
+              0.78
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "vent2",
+            "shape": "box",
+            "dimensions": [
+              0.055,
+              0.41,
+              0.03
+            ],
+            "position": [
+              -1.0,
+              0.82,
+              0.78
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "vent3",
+            "shape": "box",
+            "dimensions": [
+              0.055,
+              0.41,
+              0.03
+            ],
+            "position": [
+              -0.88,
+              0.82,
+              0.78
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "vent4",
+            "shape": "box",
+            "dimensions": [
+              0.055,
+              0.41,
+              0.03
+            ],
+            "position": [
+              -0.76,
+              0.82,
+              0.78
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "vent5",
+            "shape": "box",
+            "dimensions": [
+              0.055,
+              0.41,
+              0.03
+            ],
+            "position": [
+              -0.64,
+              0.82,
+              0.78
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "boomArm",
+            "shape": "box",
+            "dimensions": [
+              1.872165,
+              0.24,
+              0.24
+            ],
+            "position": [
+              0.775,
+              0.525,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "boom",
+            "rotation": [
+              0,
+              0,
+              34.114473
+            ]
+          },
+          {
+            "id": "boomPin",
+            "shape": "cylinder",
+            "dimensions": [
+              0.18,
+              0.45,
+              0.18
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "boom",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "stickArm",
+            "shape": "box",
+            "dimensions": [
+              1.504792,
+              0.24,
+              0.24
+            ],
+            "position": [
+              0.3,
+              -0.69,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "stick",
+            "rotation": [
+              0,
+              0,
+              -66.501434
+            ]
+          },
+          {
+            "id": "stickPin",
+            "shape": "cylinder",
+            "dimensions": [
+              0.18,
+              0.45,
+              0.18
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "stick",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "bucketPin",
+            "shape": "cylinder",
+            "dimensions": [
+              0.15,
+              0.7,
+              0.15
+            ],
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "curl",
+            "rotation": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "back",
+            "shape": "box",
+            "dimensions": [
+              0.09,
+              0.45,
+              0.7
+            ],
+            "position": [
+              0,
+              -0.2,
+              0
+            ],
+            "color": "#273242",
+            "parent": "curl"
+          },
+          {
+            "id": "blade",
+            "shape": "box",
+            "dimensions": [
+              0.48,
+              0.075,
+              0.7
+            ],
+            "position": [
+              0.19,
+              -0.4,
+              0
+            ],
+            "color": "#273242",
+            "parent": "curl"
+          },
+          {
+            "id": "cheek-1",
+            "shape": "wedge",
+            "dimensions": [
+              0.43,
+              0.32,
+              0.045
+            ],
+            "position": [
+              0.18,
+              -0.24,
+              -0.33
+            ],
+            "color": "#273242",
+            "parent": "curl"
+          },
+          {
+            "id": "cheek1",
+            "shape": "wedge",
+            "dimensions": [
+              0.43,
+              0.32,
+              0.045
+            ],
+            "position": [
+              0.18,
+              -0.24,
+              0.33
+            ],
+            "color": "#273242",
+            "parent": "curl"
+          },
+          {
+            "id": "tooth0",
+            "shape": "box",
+            "dimensions": [
+              0.18,
+              0.055,
+              0.075
+            ],
+            "position": [
+              0.48,
+              -0.41,
+              -0.28
+            ],
+            "color": "#657282",
+            "parent": "curl"
+          },
+          {
+            "id": "tooth1",
+            "shape": "box",
+            "dimensions": [
+              0.18,
+              0.055,
+              0.075
+            ],
+            "position": [
+              0.48,
+              -0.41,
+              -0.14
+            ],
+            "color": "#657282",
+            "parent": "curl"
+          },
+          {
+            "id": "tooth2",
+            "shape": "box",
+            "dimensions": [
+              0.18,
+              0.055,
+              0.075
+            ],
+            "position": [
+              0.48,
+              -0.41,
+              0.0
+            ],
+            "color": "#657282",
+            "parent": "curl"
+          },
+          {
+            "id": "tooth3",
+            "shape": "box",
+            "dimensions": [
+              0.18,
+              0.055,
+              0.075
+            ],
+            "position": [
+              0.48,
+              -0.41,
+              0.14
+            ],
+            "color": "#657282",
+            "parent": "curl"
+          },
+          {
+            "id": "tooth4",
+            "shape": "box",
+            "dimensions": [
+              0.18,
+              0.055,
+              0.075
+            ],
+            "position": [
+              0.48,
+              -0.41,
+              0.28
+            ],
+            "color": "#657282",
+            "parent": "curl"
+          }
+        ],
+        "joints": [
+          {
+            "id": "rollerL0",
+            "pivot": [
+              -1,
+              0.34,
+              -0.82
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 90
+              },
+              {
+                "at": 0.5,
+                "value": 90
+              },
+              {
+                "at": 0.75,
+                "value": 0
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "id": "rollerL1",
+            "pivot": [
+              0,
+              0.34,
+              -0.82
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 90
+              },
+              {
+                "at": 0.5,
+                "value": 90
+              },
+              {
+                "at": 0.75,
+                "value": 0
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "id": "rollerL2",
+            "pivot": [
+              1,
+              0.34,
+              -0.82
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 90
+              },
+              {
+                "at": 0.5,
+                "value": 90
+              },
+              {
+                "at": 0.75,
+                "value": 0
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "id": "rollerR0",
+            "pivot": [
+              -1,
+              0.34,
+              0.82
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 90
+              },
+              {
+                "at": 0.5,
+                "value": 90
+              },
+              {
+                "at": 0.75,
+                "value": 0
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "id": "rollerR1",
+            "pivot": [
+              0,
+              0.34,
+              0.82
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 90
+              },
+              {
+                "at": 0.5,
+                "value": 90
+              },
+              {
+                "at": 0.75,
+                "value": 0
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "id": "rollerR2",
+            "pivot": [
+              1,
+              0.34,
+              0.82
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 90
+              },
+              {
+                "at": 0.5,
+                "value": 90
+              },
+              {
+                "at": 0.75,
+                "value": 0
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "id": "slew",
+            "pivot": [
+              0,
+              0.74,
+              0
+            ],
+            "axis": [
+              0,
+              1,
+              0
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 0
+              },
+              {
+                "at": 0.5,
+                "value": 45
+              },
+              {
+                "at": 0.75,
+                "value": 45
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "id": "boom",
+            "pivot": [
+              0.55,
+              0.6,
+              0
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": 8
+              },
+              {
+                "at": 0.5,
+                "value": 22
+              },
+              {
+                "at": 0.75,
+                "value": 12
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ],
+            "parent": "slew"
+          },
+          {
+            "id": "stick",
+            "pivot": [
+              1.55,
+              1.05,
+              0
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": -12
+              },
+              {
+                "at": 0.5,
+                "value": -18
+              },
+              {
+                "at": 0.75,
+                "value": 5
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ],
+            "parent": "boom"
+          },
+          {
+            "id": "curl",
+            "pivot": [
+              0.6,
+              -1.38,
+              0
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "motion": "rotate",
+            "keys": [
+              {
+                "at": 0.0,
+                "value": 0
+              },
+              {
+                "at": 0.25,
+                "value": -22
+              },
+              {
+                "at": 0.5,
+                "value": -35
+              },
+              {
+                "at": 0.75,
+                "value": 10
+              },
+              {
+                "at": 1.0,
+                "value": 0
+              }
+            ],
+            "parent": "stick"
+          }
+        ]
+      },
+      "duration": 6,
+      "expectedRevision": 0
+    }
+  },
+  {
+    "tool": "validate_scene",
+    "args": {}
+  },
+  {
+    "tool": "save_project_file",
+    "args": {
+      "filePath": "output/excavator.moduleproj"
+    }
+  },
+  {
+    "tool": "open_project_file",
+    "args": {
+      "filePath": "output/excavator.moduleproj"
+    }
+  },
+  {
+    "tool": "render_preview",
+    "args": {
+      "view": "sheet",
+      "outputPath": "output/excavator.png"
+    }
+  },
+  {
+    "tool": "render_preview",
+    "args": {
+      "view": "sheet",
+      "jointAnimation": {
+        "name": "Articulation",
+        "time": 3
+      },
+      "outputPath": "output/raised.png"
+    }
+  },
+  {
+    "tool": "export_glb_file",
+    "args": {
+      "rootId": {
+        "$from": "0.result.rootId"
+      },
+      "outputPath": "output/excavator.glb"
+    }
+  },
+  {
+    "tool": "validate_glb_file",
+    "args": {
+      "filePath": "output/excavator.glb"
+    }
+  }
+]

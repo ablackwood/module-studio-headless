@@ -1,0 +1,173 @@
+[
+  {
+    "version": 1,
+    "engine": "fcb89f90c07b5c67014bfd87b0e7427aae7df153",
+    "node": "v24.24.0",
+    "tokenizer": "o200k_base",
+    "cases": [
+      {
+        "name": "plate-create",
+        "calls": 5,
+        "images": 0,
+        "request": 271,
+        "response": 2217,
+        "total": 2488,
+        "ms": 2117
+      },
+      {
+        "name": "plate-edit",
+        "calls": 12,
+        "images": 1,
+        "request": 329,
+        "response": 5012,
+        "total": 5341,
+        "ms": 4260
+      },
+      {
+        "name": "pallet",
+        "calls": 7,
+        "images": 1,
+        "request": 3813,
+        "response": 8441,
+        "total": 12254,
+        "ms": 3357
+      },
+      {
+        "name": "hydraulic-lift",
+        "calls": 12,
+        "images": 3,
+        "request": 376,
+        "response": 2829,
+        "total": 3205,
+        "ms": 3709
+      },
+      {
+        "name": "excavator",
+        "calls": 8,
+        "images": 2,
+        "request": 3038,
+        "response": 4885,
+        "total": 7923,
+        "ms": 4272
+      }
+    ],
+    "catalog": {
+      "tools": 89,
+      "tokens": 93681
+    }
+  },
+  {
+    "version": 1,
+    "engine": "fcb89f90c07b5c67014bfd87b0e7427aae7df153",
+    "node": "v24.24.0",
+    "tokenizer": "o200k_base",
+    "cases": [
+      {
+        "name": "plate-create",
+        "calls": 5,
+        "images": 0,
+        "request": 271,
+        "response": 2331,
+        "total": 2602,
+        "ms": 1992
+      },
+      {
+        "name": "plate-edit",
+        "calls": 12,
+        "images": 1,
+        "request": 329,
+        "response": 4977,
+        "total": 5306,
+        "ms": 2913
+      },
+      {
+        "name": "pallet",
+        "calls": 7,
+        "images": 1,
+        "request": 3813,
+        "response": 8438,
+        "total": 12251,
+        "ms": 3268
+      },
+      {
+        "name": "hydraulic-lift",
+        "calls": 12,
+        "images": 3,
+        "request": 376,
+        "response": 2852,
+        "total": 3228,
+        "ms": 3406
+      },
+      {
+        "name": "excavator",
+        "calls": 8,
+        "images": 2,
+        "request": 3038,
+        "response": 4898,
+        "total": 7936,
+        "ms": 4155
+      }
+    ],
+    "catalog": {
+      "tools": 89,
+      "tokens": 93681
+    }
+  },
+  {
+    "version": 1,
+    "engine": "fcb89f90c07b5c67014bfd87b0e7427aae7df153",
+    "node": "v24.24.0",
+    "tokenizer": "o200k_base",
+    "cases": [
+      {
+        "name": "plate-create",
+        "calls": 5,
+        "images": 0,
+        "request": 271,
+        "response": 2339,
+        "total": 2610,
+        "ms": 2032
+      },
+      {
+        "name": "plate-edit",
+        "calls": 12,
+        "images": 1,
+        "request": 329,
+        "response": 5082,
+        "total": 5411,
+        "ms": 3365
+      },
+      {
+        "name": "pallet",
+        "calls": 7,
+        "images": 1,
+        "request": 3813,
+        "response": 8441,
+        "total": 12254,
+        "ms": 3288
+      },
+      {
+        "name": "hydraulic-lift",
+        "calls": 12,
+        "images": 3,
+        "request": 376,
+        "response": 2877,
+        "total": 3253,
+        "ms": 4484
+      },
+      {
+        "name": "excavator",
+        "calls": 8,
+        "images": 2,
+        "request": 3038,
+        "response": 4915,
+        "total": 7953,
+        "ms": 4616
+      }
+    ],
+    "catalog": {
+      "tools": 89,
+      "tokens": 93681
+    }
+  }
+]
