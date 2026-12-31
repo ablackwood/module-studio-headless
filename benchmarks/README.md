@@ -111,3 +111,19 @@ node --import tsx benchmarks/compare.mjs output/phase1-a output/phase1-b output/
 ```
 
 The batch profile uses six MCP calls across 44 operations. The plate rejection intentionally stops one sequence. The last inspection runs separately. Each transport cost is recorded on its first trace entry. The verifier checks each operation and the independently reloaded outputs. As in the original baseline, requests count authored JSON with portable paths and references, before client expansion. Replies normalize the output directory. Catalog and image costs are separate. Fixed workflows already know tool names. No schema lookups, session checkpoints, deltas or alias declarations are required for this replay. Test those behaviors with npm test. Do not infer total live agent costs from these numbers.
+
+## 06 · Articulated wheel loader
+
+Run the sixth case separately to preserve historical five-case scores. From the repository root, regenerate the three equivalent inputs with `node --import tsx benchmarks/loader/design.mjs`. Run the latest workflow in a fresh output directory with
+
+```sh
+STUDIO_BENCH_PROFILE=batch node --import tsx benchmarks/run.mjs output/loader1 benchmarks/library loader
+```
+
+For historical engines run the same absolute runner path from that engine's checkout, passing absolute output and workflow directories. Original uses classic with workflows. Phase 1 uses batch with workflows. Phases 2–4 use batch with procedural. Phase 5 uses batch with library. Repeat with three fresh destinations per engine.
+
+For the independent arm install OpenSCAD on PATH and run `cd benchmarks/loader && node independent.mjs ../../output/loader-independent` with a fresh destination. The input includes the OpenSCAD tire, Three.js model and added render commands. Existing scene and sheet helpers are already charged once in the shared suite cost. These files preserve the measured source formatting. Discovery, verification implementation, reasoning and images are outside the scripted token score.
+
+The six-second cycle has 74 bodies, four rolling wheels, a 22° steering hinge, 52° lift, 84° bucket curl and paired telescoping rams. Each export must pass GLB validation, generate distinct rest and raised sheets, and follow reference paths over 121 samples. The verifier checks wheel markers and bucket center tooth within 0.1 mm, pin alignment within 2 mm and over 600 mm of stroke. Rigid geometry is illustrative. This benchmark scores animation and reuse, not ground contact physics or load capacity.
+
+Pair trial numbers with the archived five-case runs, then select the median by combined replay cost. Select the standalone loader median separately. Keep catalog counts and overlapping wall times separate from token scores.

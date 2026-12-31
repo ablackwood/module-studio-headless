@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const cases = ['plate-create', 'plate-edit', 'pallet', 'hydraulic-lift', 'excavator'];
+const loader = process.argv[4] === 'loader';
+const cases = loader ? ['loader'] : ['plate-create', 'plate-edit', 'pallet', 'hydraulic-lift', 'excavator'];
 const out = resolve(process.argv[2] ?? 'output/benchmark-' + Date.now());
 const workflows = resolve(process.argv[3] ?? join(here, 'workflows'));
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'));
@@ -31,6 +32,7 @@ const report = {
 for (const name of cases) {
   const steps = await json(join(workflows, name + '.json')).catch((error) => {
     if (error.code !== 'ENOENT') throw error;
+    if (loader && workflows === join(here,'cad')) return json(join(here,'procedural','loader.json'));
     if (workflows === join(here,'library')) return json(join(here, name==='plate-create'?'cad':name==='pallet'?'procedural':'workflows',name+'.json'));
     if (workflows === join(here, 'cad') && ['pallet', 'excavator'].includes(name))
       return json(join(here, 'procedural', name + '.json'));
@@ -172,7 +174,7 @@ for (const name of cases) {
   }
 }
 
-const { verify } = await import('./verify.mjs');
+const { verify } = await import(loader ? './loader/verify.mjs' : './verify.mjs');
 await verify(out);
 const checks = await json(join(out, 'checks.json'));
 const replay = [];
