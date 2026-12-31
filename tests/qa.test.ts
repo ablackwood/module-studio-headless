@@ -36,3 +36,9 @@ it('follows transitive contacts and flags isolated or airborne groups', () => {
   ]);
   expect(disconnected(bodies(root), { gap: 0, ignore: ['loose'] })).toHaveLength(0);
 });
+import { conflicts } from '../src/qa/spatial';
+it('separates face contacts from possible overlaps and respects exclusions', () => {
+  const p = bodies(new Group().add(box('a'), box('b', 1), box('c', 1.5)));
+  expect(conflicts(p, { clearance: 0 }).map((i) => i.subject)).toEqual(['b/c']);
+  expect(conflicts(p, { clearance: 0.1, exclude: [['c', 'b']] })[0].code).toBe('possibleClearance');
+});

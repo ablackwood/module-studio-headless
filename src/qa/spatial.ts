@@ -46,3 +46,39 @@ export function disconnected(parts: Body[], c: z.infer<typeof connection>) {
     issues.push(finding('floating', anchor.id));
   return issues;
 }
+export const pair = z.tuple([name, name]);
+export const collision = z.strictObject({
+  pairs: z.array(pair).max(256).optional(),
+  exclude: z.array(pair).max(256).optional(),
+  clearance: length.default(0),
+});
+export function conflicts(parts: Body[], c: z.infer<typeof collision>) {
+  const key = (a: string, b: string) => JSON.stringify([a, b].sort());
+  function select(list: string[][]) {
+    return new Set(
+      list.map(([a, b]) => {
+        if (get(parts, a) === get(parts, b)) throw Error('Choose different meshes');
+        return key(a, b);
+      }),
+    );
+  }
+  const only = c.pairs && select(c.pairs),
+    skip = select(c.exclude ?? []),
+    issues: Finding[] = [];
+  for (let i = 0; i < parts.length; i++)
+    for (let j = i + 1; j < parts.length; j++) {
+      const a = parts[i],
+        b = parts[j],
+        id = key(a.id, b.id);
+      if (skip.has(id) || (only && !only.has(id))) continue;
+      const overlap = Math.min(
+        ...(['x', 'y', 'z'] as const).map(
+          (k) => Math.min(a.box.max[k], b.box.max[k]) - Math.max(a.box.min[k], b.box.min[k]),
+        ),
+      );
+      const d = overlap > 0 ? -overlap : separation(a.box, b.box);
+      if (d < c.clearance - 1e-9)
+        issues.push(finding(d < 0 ? 'possibleOverlap' : 'possibleClearance', a.id + '/' + b.id, d, 'review'));
+    }
+  return issues;
+}
