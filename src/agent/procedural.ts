@@ -1,3 +1,4 @@
+import { compileRig, rigSchema } from '../rig/compile';
 import { principal, direction } from '../rig/motion';
 import { arrange, layout } from '../assembly/layout';
 import { Euler, Matrix4 } from 'three';
@@ -87,6 +88,7 @@ export const component = z.strictObject({
   nodes: z.array(nodeSchema).min(1).max(184),
 });
 export const procedural = z.strictObject({
+  rig: rigSchema.optional(),
   layout: layout.optional(),
   seed: z.number().int().min(0).max(4294967295).optional(),
   components: z
@@ -401,5 +403,6 @@ export function compileProcedural(input: unknown): Assembly {
     joints,
     ...(groups.length ? { groups } : {}),
   });
+  if (spec.rig) return compileRig(result, spec.rig, spec.layout);
   return spec.layout ? arrange(result, spec.layout) : result;
 }
