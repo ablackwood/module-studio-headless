@@ -1,12 +1,57 @@
 import { expect, it } from 'vitest';
 import { compactReply } from '../scripts/agent-replies';
 it('keeps validation issues, images and revision while trimming GLB lists', () => {
-  const data = {ok:true, revision:3, result:{valid:false,numErrors:1,issues:['bad'],meshes:[1,2]}};
-  const reply = {content:[{type:'text' as const,text:JSON.stringify(data)}, {type:'image' as const,mimeType:'image/png',data:'abc'}]};
+  const data = { ok: true, revision: 3, result: { valid: false, numErrors: 1, issues: ['bad'], meshes: [1, 2] } };
+  const reply = {
+    content: [
+      { type: 'text' as const, text: JSON.stringify(data) },
+      { type: 'image' as const, mimeType: 'image/png', data: 'abc' },
+    ],
+  };
   const result = compactReply('validate_glb_file', reply);
-  if(result.content[0].type !== 'text') throw Error();
-  expect(JSON.parse(String(result.content[0].text))).toEqual({ok:true,revision:3,result:{valid:false,numErrors:1,issues:['bad']}});
+  if (result.content[0].type !== 'text') throw Error();
+  expect(JSON.parse(String(result.content[0].text))).toEqual({
+    ok: true,
+    revision: 3,
+    result: { valid: false, numErrors: 1, issues: ['bad'] },
+  });
   expect(result.content[1]).toEqual(reply.content[1]);
-  expect(compactReply('other',reply)).toBe(reply);
-  expect(compactReply('validate_glb_file',{...reply,isError:true}).content).toBe(reply.content);
+  expect(compactReply('other', reply)).toBe(reply);
+  expect(compactReply('validate_glb_file', { ...reply, isError: true }).content).toBe(reply.content);
+});
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createStudioMcpServer } from '../scripts/studio-mcp';
+
+async function agent() {
+  const server = createStudioMcpServer(undefined, undefined, 'agent');
+  const client = new Client({ name: 'test', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  const invoke = async (name: string, input: Record<string, unknown>) => {
+    const reply = await client.callTool({ name, arguments: input });
+    const content = reply.content as { text: string }[];
+    return JSON.parse(content[0].text);
+  };
+  const call = (tool: string, args: Record<string, unknown> = {}, options: Record<string, unknown> = {}) =>
+    invoke('studio_call', { tool, args, ...options });
+  return { client, invoke, call };
+}
+
+it('exposes a small catalog with exact schema lookup and validates before invoking', async () => {
+  const { client, invoke, call } = await agent();
+  try {
+    expect((await client.listTools()).tools.length).toBeLessThan(9);
+    const result = await invoke('studio_discover', { query: 'mechanism' });
+    expect(result.tools).toContain('describe_mechanism');
+    expect((await invoke('studio_discover', { tool: 'new_project' })).schema.properties.name).toBeTruthy();
+    expect((await call('new_project', { bad: true })).code).toBe('INVALID_ARGUMENTS');
+    expect((await call('constructor')).code).toBe('UNKNOWN_TOOL');
+    expect((await call('studio_session_status')).revision).toBe(0);
+    expect((await call('new_project', { name: 'A', expectedRevision: 0 })).revision).toBe(1);
+  } finally {
+    await client.close();
+  }
 });

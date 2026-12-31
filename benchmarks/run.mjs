@@ -17,6 +17,9 @@ await mkdir(dirname(out), { recursive: true });
 await mkdir(out);
 const enc = getEncoding('o200k_base');
 const count = (x) => enc.encode(JSON.stringify(x), [], []).length;
+const profile = process.env.STUDIO_BENCH_PROFILE || 'classic';
+assert(['classic','compact','agent'].includes(profile));
+const agent = profile === 'agent';
 const report = {
   version: 1,
   engine: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
@@ -33,7 +36,7 @@ for (const name of cases) {
 
   try {
     await client.connect(
-      new StdioClientTransport({ command: process.execPath, args: [resolve('bin/mcp.mjs'), ...(process.env.STUDIO_BENCH_PROFILE ? ['--compact'] : [])] }),
+      new StdioClientTransport({ command: process.execPath, args: [resolve('bin/mcp.mjs'), ...(profile === 'classic' ? [] : ['--' + profile])] }),
     );
     if (!report.catalog) {
       const { tools } = await client.listTools();
@@ -46,7 +49,7 @@ for (const name of cases) {
       );
       for (const k of ['filePath', 'outputPath']) if (request[k]) request[k] = resolve(out, request[k]);
       const start = performance.now();
-      const reply = await client.callTool({ name: tool, arguments: request }, undefined, { timeout: 120000 });
+      const reply = await client.callTool(agent ? {name:'studio_call', arguments:{tool,args:request}} : { name: tool, arguments: request }, undefined, { timeout: 120000 });
       const ms = Math.round(performance.now() - start);
       const images = reply.content.filter((b) => b.type === 'image').length;
       assert.equal(reply.content.length, 1 + images);

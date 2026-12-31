@@ -2,7 +2,12 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 type Fields = Record<string, unknown>;
 function pick(value: Fields, keys: string) {
-  return Object.fromEntries(keys.split(' ').filter(k => value[k] !== undefined).map(k => [k, value[k]]));
+  return Object.fromEntries(
+    keys
+      .split(' ')
+      .filter((k) => value[k] !== undefined)
+      .map((k) => [k, value[k]]),
+  );
 }
 
 // Project known result shapes only. Never drop images, errors or unfamiliar results.
@@ -10,14 +15,18 @@ export function compactReply(name: string, reply: CallToolResult): CallToolResul
   const first = reply.content[0];
   if (first?.type !== 'text' || reply.isError) return reply;
   let data;
-  try { data = JSON.parse(first.text); } catch { return reply; }
+  try {
+    data = JSON.parse(first.text);
+  } catch {
+    return reply;
+  }
   const r = data?.result;
   if (!data?.ok || !r) return reply;
   // Khronos severity 2/3 is informational. Keep all warnings and errors.
   function summarize(owner: Fields, key: string) {
     const issues = owner[key];
     if (!Array.isArray(issues)) return;
-    const kept = issues.filter(x => !(x?.severity >= 2));
+    const kept = issues.filter((x) => !(x?.severity >= 2));
     if (kept.length !== issues.length) {
       owner[key] = kept;
       owner.infoCount = issues.length - kept.length;
@@ -54,7 +63,8 @@ export function compactReply(name: string, reply: CallToolResult): CallToolResul
     case 'render_preview':
       data.result = pick(r, 'outputPath bytes view');
       break;
-    default: return reply;
+    default:
+      return reply;
   }
   return { ...reply, content: [{ ...first, text: JSON.stringify(data) }, ...reply.content.slice(1)] };
 }

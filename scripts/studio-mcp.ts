@@ -1,3 +1,4 @@
+import { AgentGateway } from './agent-gateway';
 import { compactReply } from './agent-replies';
 import { createPartInput, inspectPartInput, updatePartInput } from '../src/engineering/partSpec';
 import { profiles, treeRecipe } from '../src/vegetation/recipe';
@@ -30,15 +31,23 @@ import type { CharacterClip, SceneObject } from '../src/model/types';
 export function createStudioMcpServer(
   runtime = new StudioRuntime(),
   cad: CadReferenceService = new LocalCadReferences(),
-  profile: "classic" | "compact" = "classic",
+  profile: "classic" | "agent" | "compact" = "classic",
 ): McpServer {
   const { request } = runtime;
   const server = new McpServer({ name: pkg.name, version: pkg.version });
   const requestSignals = new AsyncLocalStorage<AbortSignal>();
+  const gateway = new AgentGateway();
   const tool = <T extends z.ZodRawShape>(name: string, config: {
     description: string; inputSchema: T; annotations?: ToolAnnotations;
   }, callback: (args: z.output<z.ZodObject<T>>) => Promise<CallToolResult>) => {
     const schema = z.object(config.inputSchema).strict();
+    if (profile === 'agent') {
+      gateway.operations.set(name, {
+        schema, description: config.description, readOnly: config.annotations?.readOnlyHint === true,
+        call: (args, signal) => requestSignals.run(signal, () => callback(args as z.output<z.ZodObject<T>>)),
+      });
+      return;
+    }
     return server.registerTool<z.ZodRawShape, typeof schema>(name, { ...config, inputSchema: schema },
       (args, extra) => requestSignals.run(extra.signal, async () => {
         const reply = await callback(args as z.output<z.ZodObject<T>>);
@@ -825,5 +834,6 @@ export function createStudioMcpServer(
     invoke('runOperation', { operation: 'deleteCharacterClip', args: { clipId }, expectedRevision }),
   );
 
+  if (profile === 'agent') gateway.register(server);
   return server;
 }
