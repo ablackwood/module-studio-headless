@@ -1,3 +1,4 @@
+import { vehicle, installVehicle } from './vehicle';
 import { drive, driveRatio } from './graph';
 import { ram, installRam } from './ram';
 import { arm, installArm } from './ik';
@@ -10,6 +11,7 @@ export const rigSchema = z.strictObject({
   ik: z.array(arm).max(12).optional(),
   rams: z.array(ram).max(12).optional(),
   drives: z.record(id, drive).optional(),
+  vehicles: z.array(vehicle).max(24).optional(),
   links: z.record(id, link).optional(),
   pivots: z.record(id, z.string().min(1).max(81)).optional(),
 });
@@ -33,6 +35,7 @@ export function compileRig(input: Model, rig: Rig, design?: z.infer<typeof layou
     const ratio = driveRatio(d);
     graph.add(name, [d.from], () => graph.joint(d.from).keys.map((k) => ({ ...k, value: k.value * ratio })));
   }
+  for (const v of rig.vehicles ?? []) installVehicle(graph, v);
   graph.solve();
   return customAssembly.parse(model);
 }

@@ -59,3 +59,11 @@ it('converts shaft rotation by tooth count or pulley diameter', () => {
     expect(m.joints[1].keys[1].value).toBe(['belt', 'gear'].includes(kind) ? -30 : 30);
   }
 });
+it('rolls wheels, steers tighter inside and counter-rotates tracks', () => {
+  const run = (v: object) =>
+    rig([...joint('l'), ...joint('r')], { rig: { vehicles: [v] } }).joints.map((j) => Math.round(j.keys[1].value));
+  const pair = { left: 'l', right: 'r', gauge: 2 };
+  expect(run({ kind: 'wheels', joints: ['l', 'r'], radius: 1, distance: [0, Math.PI] })).toEqual([180, 180]);
+  expect(run({ ...pair, kind: 'tracks', radius: 1, distance: [0, 0], yaw: [0, 45] })).toEqual([-45, 45]);
+  expect(run({ ...pair, kind: 'steering', wheelbase: 2, angle: [0, 45] })).toEqual([63, 34]);
+});
