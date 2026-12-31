@@ -1,6 +1,8 @@
+import { structure } from './structure';
 import { hardware } from './hardware';
 import { ComponentLibrary, type Entry } from './registry';
 export const builtins: Entry[] = [
+  ...structure,
   ...hardware,
   {
     id: 'shaft',

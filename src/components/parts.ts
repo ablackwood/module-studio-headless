@@ -12,7 +12,7 @@ export function part(
   at: V = [0, 0, 0],
   color = steel,
   rot?: V,
-  shape: 'box' | 'cylinder' | 'torus' | 'sphere' | 'cone' | 'roundedBox' = 'box',
+  shape: 'box' | 'cylinder' | 'torus' | 'wedge' | 'sphere' | 'cone' | 'roundedBox' = 'box',
   parent?: string,
 ): Node {
   return { id, size, at, color, rot, shape, parent };

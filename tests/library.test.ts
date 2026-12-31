@@ -29,3 +29,8 @@ it('bounds hardware counts and bore sizes', () => {
   expect(() => lib.compile({ id: 'spring', args: { turns: 999 } })).toThrow();
   expect(() => lib.compile({ id: 'washer', args: { bore: 1 } })).toThrow();
 });
+it('keeps a tube hollow and scales structural repetitions', () => {
+  expect(lib.compile({ id: 'tube' }).parts).toHaveLength(4);
+  expect(lib.compile({ id: 'stairs', args: { steps: 11 } }).parts).toHaveLength(13);
+  expect(() => lib.compile({ id: 'channel', args: { thickness: 0.1 } })).toThrow();
+});
