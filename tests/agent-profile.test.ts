@@ -138,3 +138,29 @@ it('commits atomic scripts only on success and stops non-atomic sequences at a b
     await client.close();
   }
 });
+
+it('isolates change pages by revision, returns no unchanged items and invalidates on replacement', async () => {
+  const { client, invoke, call } = await agent();
+  try {
+    expect((await invoke('studio_changes', { sinceRevision: 0 })).result.total).toBe(0);
+    const { revision } = await call('run_operation', {
+      operation: 'addContainer',
+      args: { kind: 'module' },
+      expectedRevision: 0,
+    });
+    expect(revision).toBe(1);
+    const first = await invoke('studio_changes', { sinceRevision: 0, limit: 1 });
+    expect(first.result.changes[0]).toMatchObject({ table: 'objectsById', change: 'added' });
+    expect(first.result.nextOffset).toBe(1);
+    const page = await invoke('studio_changes', { sinceRevision: 0, atRevision: revision, offset: 1 });
+    expect(page.result.changes[0].id).toBe('rootObjectIds');
+    expect((await invoke('studio_changes', { sinceRevision: 1 })).result.changes).toEqual([]);
+    await call('new_project', { expectedRevision: 1 });
+    expect((await invoke('studio_changes', { sinceRevision: 0, atRevision: 1, offset: 1 })).code).toBe(
+      'REVISION_CONFLICT',
+    );
+    expect((await invoke('studio_changes', { sinceRevision: 1 })).code).toBe('HISTORY_EXPIRED');
+  } finally {
+    await client.close();
+  }
+});

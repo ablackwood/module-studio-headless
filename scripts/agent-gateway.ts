@@ -1,3 +1,4 @@
+import { changes } from './agent-changes';
 import { shortName, sessionInput, checkpoint, reopen } from './agent-session';
 import type { StudioRuntime } from './mcp-runtime';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -54,7 +55,10 @@ function fail(code: string, error: string) {
 export class AgentGateway {
   readonly operations = new Map<string, Operation>();
 
-  constructor(private readonly runtime: StudioRuntime) {}
+  constructor(private readonly runtime: StudioRuntime) {
+    this.current();
+  }
+  private history = new Map<number, ReturnType<StudioRuntime['agentSnapshot']>['project']>();
   private generation = -1;
   private aliases = new Map<string, string>();
 
@@ -62,8 +66,11 @@ export class AgentGateway {
     const snap = this.runtime.agentSnapshot();
     if (snap.generation !== this.generation) {
       this.aliases.clear();
+      this.history.clear();
       this.generation = snap.generation;
     }
+    this.history.set(snap.revision, snap.project);
+    if (this.history.size > 8) this.history.delete(this.history.keys().next().value!);
     for (const [key, id] of this.aliases) {
       if (!Object.hasOwn(snap.project.objectsById, id)) this.aliases.delete(key);
     }
@@ -95,10 +102,42 @@ export class AgentGateway {
     const parsed = await op.schema.safeParseAsync(resolved);
     if (!parsed.success) return fail('INVALID_ARGUMENTS', parsed.error.message);
     const reply = await op.call(parsed.data, signal);
+    this.current();
     return input.full ? reply : compactReply(input.tool, reply);
   }
 
   register(server: McpServer) {
+    server.registerTool(
+      'studio_changes',
+      {
+        description:
+          'Net changes since an observed revision of this project (last 8). Use returned revision as atRevision for later pages. Refresh scene_summary on HISTORY_EXPIRED.',
+        annotations: { readOnlyHint: true },
+        inputSchema: z.strictObject({
+          sinceRevision: z.number().int().nonnegative(),
+          atRevision: z.number().int().nonnegative().optional(),
+          offset: z.number().int().nonnegative().default(0),
+          limit: z.number().int().min(1).max(128).default(32),
+        }),
+      },
+      async ({ sinceRevision, atRevision, offset, limit }) => {
+        const { revision, project } = this.current();
+        if ((offset > 0 || atRevision !== undefined) && atRevision !== revision)
+          return fail('REVISION_CONFLICT', 'Restart paging from offset zero.');
+        const old = this.history.get(sinceRevision);
+        if (!old) return fail('HISTORY_EXPIRED', 'Read scene_summary for a fresh revision.');
+        const all = changes(old, project);
+        return json({
+          ok: true,
+          revision,
+          result: {
+            total: all.length,
+            changes: all.slice(offset, offset + limit),
+            nextOffset: offset + limit < all.length ? offset + limit : null,
+          },
+        });
+      },
+    );
     server.registerTool(
       'studio_batch',
       {
