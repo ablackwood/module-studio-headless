@@ -1,3 +1,4 @@
+import { compactGlb } from './compactGlb';
 import {
   AnimationClip, AnimationMixer, Bone, Box3, BufferGeometry, Group, LoadingManager, Material, Matrix4, Mesh,
   KeyframeTrack, MeshStandardMaterial, Object3D, PropertyBinding, Quaternion, Skeleton, SkinnedMesh, Texture, Vector3,
@@ -691,10 +692,11 @@ export async function exportGlb(project: Project, rootId: string, options: Expor
       };
     });
     const input = scene.userData.moduleEditor ? scene : scene.children;
-    const bytes = await exporter.parseAsync(input, {
+    const raw = await exporter.parseAsync(input, {
       binary: true, onlyVisible: false, trs: true, maxTextureSize: Infinity, animations: clips,
     });
-    if (!(bytes instanceof ArrayBuffer)) throw new Error('GLTFExporter did not produce a binary GLB.');
+    if (!(raw instanceof ArrayBuffer)) throw new Error('GLTFExporter did not produce a binary GLB.');
+    const bytes = compactGlb(raw);
     inspectGlb(bytes);
     const report = describe(scene, bytes.byteLength);
     if (report.triangles > 1_000_000 || report.fileSize > 128 * 1024 * 1024)
