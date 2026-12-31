@@ -9,13 +9,19 @@ export const searchInput = z.strictObject({
   detail: z.boolean().optional(),
 });
 const params = z.record(name, z.number().finite());
-export const request = z.strictObject({ id: name, args: params.optional() });
+const versionNumber = z.number().int().positive().max(2147483647);
+export const request = z.strictObject({ id: name, version: versionNumber.optional(), args: params.optional() });
 export const imports = z.record(name, request).refine((m) => Object.keys(m).length <= 32, 'At most 32 imports');
 export const manifest = z.strictObject({
   id: name,
   description: z.string().trim().min(1).max(160),
   defaults: z.record(name, z.number().positive().finite()),
   nodes: component.shape.nodes,
+  version: versionNumber.optional(),
+  dependencies: z
+    .record(name, request.extend({ version: versionNumber }))
+    .refine((x) => Object.keys(x).length <= 31)
+    .optional(),
 });
 type Manifest = z.infer<typeof manifest>;
 export type Spec = z.infer<typeof request>;
@@ -37,13 +43,12 @@ export class ComponentLibrary {
           words.every((w) => (e.id + ' ' + e.family + ' ' + e.description).toLowerCase().includes(w)),
       )
       .sort((a, b) => Number(b.id === query) - Number(a.id === query) || a.id.localeCompare(b.id));
-    const items = results
-      .slice(offset, offset + limit)
-      .map((e) => ({
-        id: e.id,
-        family: e.family,
-        ...(detail || query === e.id ? { description: e.description, defaults: { ...e.defaults } } : {}),
-      }));
+    const items = results.slice(offset, offset + limit).map((e) => ({
+      id: e.id,
+      family: e.family,
+      version: this.latest.get(e.id),
+      ...(detail || query === e.id ? { description: e.description, defaults: { ...e.defaults } } : {}),
+    }));
     return {
       total: results.length,
       items,
@@ -52,56 +57,97 @@ export class ComponentLibrary {
   }
   private entries = new Map<string, Entry>();
   private definitions = new Map<string, Manifest>();
-  register(data: Manifest) {
-    const def = manifest.parse(data);
-    if (this.entries.has(def.id)) throw Error('Duplicate component: ' + def.id);
-    if (this.definitions.size >= 128) throw Error('Session library full');
-    if (def.nodes.some((n) => 'use' in n)) throw Error('Undeclared dependency');
-    const unit = { inputs: def.defaults, nodes: def.nodes };
-    compileProcedural({ name: def.id, components: { unit }, nodes: [{ id: 'unit', use: 'unit' }] });
-    this.definitions.set(def.id, def);
-    this.entries.set(def.id, {
-      id: def.id,
-      description: def.description,
-      defaults: def.defaults,
-      family: 'custom',
-      build: () => def.nodes,
-    });
-    return { id: def.id };
-  }
-  export(id: string) {
-    const def = this.definitions.get(id);
-    if (!def) throw Error('Unknown custom component: ' + id);
-    return structuredClone(def);
-  }
+  private latest = new Map<string, number>();
   constructor(entries: Entry[]) {
     for (const e of entries) {
       if (this.entries.has(e.id)) throw Error('Duplicate component: ' + e.id);
       this.entries.set(name.parse(e.id), { ...e, defaults: { ...e.defaults } });
+      this.latest.set(e.id, 1);
     }
   }
-  resolve(spec: Spec) {
+  register(data: Manifest) {
+    const def = manifest.parse(data),
+      version = def.version ?? 1;
+    const existing = this.entries.get(def.id);
+    if (existing && existing.family !== 'custom') throw Error('Built-in id reserved: ' + def.id);
+    const key = def.id + '@' + version;
+    if (this.definitions.has(key)) throw Error('Duplicate component: ' + key);
+    if (this.definitions.size >= 128) throw Error('Session library full');
+    // Resolve every declared dependency before committing the immutable definition.
+    const deps = def.dependencies ?? {};
+    for (const node of def.nodes)
+      if ('use' in node && !Object.hasOwn(deps, node.use)) throw Error('Undeclared dependency: ' + node.use);
+    let root = 'Root';
+    while (Object.hasOwn(deps, root)) root += 'X';
+    this.assembly(
+      {
+        name: def.id,
+        nodes: [{ id: 'unit', use: root }],
+        components: { [root]: { inputs: def.defaults, nodes: def.nodes } },
+      },
+      deps,
+    );
+    this.definitions.set(key, { ...def, version });
+    if (version > (this.latest.get(def.id) ?? 0)) {
+      this.latest.set(def.id, version);
+      this.entries.set(def.id, {
+        id: def.id,
+        description: def.description,
+        defaults: def.defaults,
+        family: 'custom',
+        build: () => def.nodes,
+      });
+    }
+    return { id: def.id, version };
+  }
+  export(id: string, version = this.latest.get(id)) {
+    const def = this.definitions.get(id + '@' + version);
+    if (!def) throw Error('Unknown custom component: ' + id);
+    return structuredClone(def);
+  }
+  private resolve(spec: Spec) {
     const entry = this.entries.get(spec.id);
     if (!entry) throw Error('Unknown component: ' + spec.id);
-    for (const [k, v] of Object.entries(spec.args ?? {})) {
-      if (!Object.hasOwn(entry.defaults, k)) throw Error('Unknown dimension: ' + k);
-      if (!Number.isFinite(v) || v <= 0) throw Error('Expected positive dimension: ' + k);
+    const v = spec.version ?? this.latest.get(spec.id);
+    const def = this.definitions.get(spec.id + '@' + v);
+    if (!def && (entry.family === 'custom' || v !== 1)) throw Error('Unknown version: ' + spec.id + '@' + v);
+    const defaults = def?.defaults ?? entry.defaults;
+    for (const [k, val] of Object.entries(spec.args ?? {})) {
+      if (!Object.hasOwn(defaults, k)) throw Error('Unknown dimension: ' + k);
+      if (!Number.isFinite(val) || val <= 0) throw Error('Expected positive dimension: ' + k);
     }
-    const args = { ...entry.defaults, ...spec.args };
-    return { nodes: entry.build(args), ...(this.definitions.has(spec.id) ? { inputs: args } : {}) };
+    const args = { ...defaults, ...spec.args };
+    return def ? { nodes: def.nodes, inputs: args, dependencies: def.dependencies } : { nodes: entry.build(args) };
   }
   compile(spec: Spec) {
-    const unit = this.resolve(request.parse(spec));
+    const parsed = request.parse(spec),
+      unit = this.resolve(parsed);
     if (unit.inputs || unit.nodes.some((n) => n.id === '$'))
-      return compileProcedural({ name: spec.id, components: { unit }, nodes: [{ id: 'unit', use: 'unit' }] });
-    return compileProcedural({ name: spec.id, ...unit });
+      return this.assembly({ name: parsed.id, nodes: [{ id: 'unit', use: 'unit' }] }, { unit: parsed });
+    return compileProcedural({ name: parsed.id, nodes: unit.nodes });
   }
   assembly(recipe: z.infer<typeof procedural>, library: z.infer<typeof imports> = {}) {
     const components = { ...recipe.components };
-    for (const [key, spec] of Object.entries(imports.parse(library))) {
-      if (Object.hasOwn(components, key)) throw Error('Duplicate component alias: ' + key);
-      components[key] = this.resolve(spec);
-    }
+    const aliases = imports.parse(library);
+    const used = new Set([...Object.keys(components), ...Object.keys(aliases)]);
+    let index = 0;
+    const install = (alias: string, spec: Spec, depth: number) => {
+      if (depth > 8 || used.size > 32) throw Error('Dependency limit exceeded');
+      if (Object.hasOwn(components, alias)) throw Error('Duplicate component alias: ' + alias);
+      const { nodes, inputs, dependencies } = this.resolve(spec);
+      const local = new Map<string, string>();
+      for (const [key, pin] of Object.entries(dependencies ?? {})) {
+        let label;
+        do {
+          label = 'Dependency' + index++;
+        } while (used.has(label));
+        used.add(label);
+        local.set(key, label);
+        install(label, pin, depth + 1);
+      }
+      components[alias] = { inputs, nodes: nodes.map((n) => ('use' in n ? { ...n, use: local.get(n.use)! } : n)) };
+    };
+    for (const [key, spec] of Object.entries(aliases)) install(key, spec, 1);
     return compileProcedural({ ...recipe, components });
   }
 }

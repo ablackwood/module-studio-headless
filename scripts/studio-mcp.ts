@@ -448,16 +448,16 @@ export function createStudioMcpServer(
   },async ({definition})=>componentReply(()=>library.register(definition)));
   tool('export_component',{
     description:'Return a portable custom component definition for registration in another session.',
-    inputSchema:{id:componentRequest.shape.id},annotations:readOnly
-  },async ({id})=>componentReply(()=>library.export(id)));
+    inputSchema:{id:componentRequest.shape.id,version:componentRequest.shape.version},annotations:readOnly
+  },async ({id,version})=>componentReply(()=>library.export(id,version)));
   tool('create_component',{
     description:'Build one editable library component by id. Meters and degrees. dryRun checks dimensions without changing the scene.',
     inputSchema:{...componentRequest.shape,expectedRevision:revision,parentId:objectId.optional(),duration:z.number().min(.1).max(120).default(4),dryRun:z.boolean().optional()},annotations:edit
-  },async({id,args,expectedRevision,parentId,duration,dryRun})=>{
+  },async({id,version,args,expectedRevision,parentId,duration,dryRun})=>{
     try{
       const current=runtime.agentSnapshot().revision;
       if(current!==expectedRevision)throw Error('STALE_REVISION');
-      const model=library.compile({id,args});
+      const model=library.compile({id,version,args});
       const result=dryRun?{ok:true,revision:current,result:{parts:model.parts.length,joints:model.joints.length}}:runtime.createAssembly(model,duration,expectedRevision,parentId);
       return {isError:!result.ok,content:[{type:'text',text:JSON.stringify(result)}]};
     }catch(e){const error=e instanceof Error?e.message:String(e);

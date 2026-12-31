@@ -82,3 +82,82 @@ it('pages compact results and exposes default dimensions on demand', () => {
   expect(lib.search({ query: 'rod', family: 'vehicle' }).total).toBeGreaterThan(0);
   expect(() => lib.search({ limit: 500 })).toThrow();
 });
+it('keeps nested dependencies pinned across updates and portable across sessions', () => {
+  const a = createLibrary(),
+    b = createLibrary();
+  const pair = {
+    id: 'pair',
+    description: 'Matched blocks',
+    defaults: {},
+    dependencies: { stock: { id: 'spacer', version: 1 } },
+    nodes: [
+      { id: 'left', use: 'stock' },
+      { id: 'right', use: 'stock', at: [2, 0, 0] as [number, number, number] },
+    ],
+  };
+  expect(() => a.register(pair)).toThrow();
+  a.register(spacer);
+  a.register(pair);
+  a.register({ ...spacer, version: 2, defaults: { width: 1 } });
+  expect(a.compile({ id: 'spacer' }).parts[0].dimensions[0]).toBe(1);
+  expect(a.compile({ id: 'pair' }).parts.map((p) => p.dimensions[0])).toEqual([0.3, 0.3]);
+  b.register(a.export('spacer', 1));
+  b.register(a.export('pair'));
+  expect(b.compile({ id: 'pair' })).toEqual(a.compile({ id: 'pair' }));
+  expect(() =>
+    a.register({ ...pair, id: 'broken', dependencies: { stock: { id: 'shaft', version: 2 } } }),
+  ).toThrow();
+  expect(() => a.compile({ id: 'pair', version: 3 })).toThrow();
+  expect(() => a.register({ ...spacer, id: 'shaft', version: 2 })).toThrow();
+});
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createStudioMcpServer } from '../scripts/studio-mcp';
+it('discovers and instantiates pinned components through the agent gateway', async () => {
+  const server = createStudioMcpServer(undefined, undefined, 'agent'),
+    client = new Client({ name: 'cad', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  const call = async (tool: string, args: Record<string, unknown>) => {
+    const reply = await client.callTool({ name: 'studio_call', arguments: { tool, args } });
+    return JSON.parse((reply.content as { text: string }[])[0].text);
+  };
+  try {
+    expect(await call('search_components', { query: 'shaft' })).toMatchObject({
+      items: expect.arrayContaining([expect.objectContaining({ id: 'shaft', version: 1 })]),
+    });
+    await call('register_component', { definition: spacer });
+    expect(await call('export_component', { id: 'spacer', version: 1 })).toMatchObject({
+      id: 'spacer',
+      version: 1,
+    });
+    const args = { id: 'hydraulic-cylinder', version: 1, expectedRevision: 0 };
+    expect(await call('create_component', { ...args, dryRun: true })).toMatchObject({ revision: 0 });
+    expect(await call('create_component', args)).toMatchObject({ ok: true, revision: 1 });
+    expect(await call('create_component', args)).toMatchObject({ code: 'STALE_REVISION' });
+  } finally {
+    await client.close();
+  }
+});
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+it('exports the cylinder animation as a native GLB translation channel', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'library-'));
+  try {
+    const r = new StudioRuntime();
+    const created = r.createAssembly(lib.compile({ id: 'hydraulic-cylinder' }), 4, 0);
+    if (!created.ok) throw Error(created.error);
+    const outputPath = join(dir, 'ram.glb');
+    const result = await r.exportGlbFile({ rootId: created.result.rootId, outputPath });
+    expect(result.khronos.numErrors).toBe(0);
+    const bytes = await readFile(outputPath);
+    const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    expect(gltf.animations[0].channels).toContainEqual(
+      expect.objectContaining({ target: expect.objectContaining({ path: 'translation' }) }),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
