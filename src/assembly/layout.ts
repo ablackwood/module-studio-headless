@@ -6,6 +6,12 @@ const ref = z.string().regex(/^[a-zA-Z][\w-]{0,39}(?:\.[a-zA-Z][\w-]{0,39})?$/);
 const vec = z.tuple([z.number(), z.number(), z.number()]);
 const target = z.strictObject({
   to: ref,
+  mate: z
+    .union([
+      z.literal('fixed'),
+      z.strictObject({ kind: z.enum(['hinge', 'slider']), axis: vec, keys: z.array(z.number()).min(2).max(32) }),
+    ])
+    .optional(),
   side: z.enum(['left', 'right', 'bottom', 'top', 'back', 'front']).optional(),
   gap: z.number().nonnegative().optional(),
   axes: z
@@ -84,6 +90,35 @@ export function arrange(input: Model, spec: z.infer<typeof layout>) {
     const next = xyz(new Vector3(...position(item)).add(delta));
     if ('pivot' in item) item.pivot = next;
     else item.position = next;
+    if (rule.mate) {
+      if (!('dimensions' in item)) throw Error('Mate source must be a part');
+      const other = get(destination.split('.')[0]);
+      if (other === item) throw Error('Cannot mate to self');
+      const parent = 'dimensions' in other ? other.parent : other.id;
+      const point = anchor(source),
+        world = origin(item),
+        base = parent ? origin(get(parent)) : new Vector3();
+      if (rule.mate === 'fixed') {
+        item.parent = parent;
+        item.position = xyz(world.sub(base));
+      } else {
+        const { kind, axis, keys } = rule.mate;
+        const id = item.id + 'Mate';
+        if (items.has(id)) throw Error('Duplicate mate ' + id);
+        const joint: Model['joints'][number] = {
+          id,
+          parent,
+          pivot: xyz(point.clone().sub(base)),
+          axis,
+          motion: kind === 'hinge' ? 'rotate' : 'translate',
+          keys: keys.map((value, i) => ({ at: i / (keys.length - 1), value })),
+        };
+        items.set(id, joint);
+        model.joints.push(joint);
+        item.parent = id;
+        item.position = xyz(world.sub(point));
+      }
+    }
   }
   return customAssembly.parse(model);
 }

@@ -36,3 +36,17 @@ it('keeps relative gaps after a dimension changes', () => {
     expect(m.parts[1].position[2]).toBeCloseTo(length / 2 + 0.17);
   }
 });
+it('builds real hinge and slider joints around the chosen point', () => {
+  for (const kind of ['hinge', 'slider'] as const) {
+    const r = solve({
+      place: { 'wheel.left': { to: 'axle.rightMount', mate: { kind, axis: [0, 0, 1], keys: [0, 1, 0] } } },
+    });
+    expect(r.joints[0].motion).toBe(kind === 'hinge' ? 'rotate' : 'translate');
+    expect(r.joints[0].pivot).toEqual([1, 0, 1]);
+    expect(r.parts[1].position).toEqual([0.5, 0, 0]);
+    expect(r.parts[1].parent).toEqual('wheelMate');
+  }
+  expect(() =>
+    solve({ place: { wheel: { to: 'axle', mate: { kind: 'hinge', axis: [0, 0, 0], keys: [0, 1] } } } }),
+  ).toThrow();
+});
