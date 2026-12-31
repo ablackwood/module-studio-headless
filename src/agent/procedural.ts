@@ -59,8 +59,16 @@ const part = z.strictObject({
 });
 const componentName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/);
 const instance = z.strictObject({ ...common, use: componentName, args: variables.optional() });
-const nodeSchema = z.union([part, instance]);
-const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(part).min(1).max(96) });
+const joint = z.strictObject({
+  ...common,
+  axis: vec,
+  keys: z.array(scalar).min(2).max(32),
+  times: z.array(scalar).min(2).max(32).optional(),
+  motion: z.enum(['rotate', 'translate']).optional(),
+});
+const group = z.strictObject({ ...common, group: z.literal(true) });
+const nodeSchema = z.union([part, instance, joint, group]);
+const component = z.strictObject({ inputs: variables.optional(), nodes: z.array(nodeSchema).min(1).max(184) });
 export const procedural = z.strictObject({
   components: z
     .record(componentName, component)
@@ -214,33 +222,36 @@ function enabled(condition: Node['when'], env: Scope) {
 }
 
 type Part = Assembly['parts'][number];
-type Flat = Part;
+type Joint = Assembly['joints'][number];
+type Group = NonNullable<Assembly['groups']>[number];
+type Flat = Part | Joint | Group;
 function localName(prefix: string, id: string) {
   return id === '$' ? prefix : prefix + id;
 }
 function place(item: Flat, prefix: string, offset: Triple, parent?: string): Flat {
-  return {
-    ...item,
-    id: localName(prefix, item.id),
-    parent: item.parent ? localName(prefix, item.parent) : parent,
-    position: item.parent ? item.position : add(item.position, offset),
-  };
+  const names = { id: localName(prefix, item.id), parent: item.parent ? localName(prefix, item.parent) : parent };
+  if ('pivot' in item) return { ...item, ...names, pivot: item.parent ? item.pivot : add(item.pivot, offset) };
+  return { ...item, ...names, position: item.parent ? item.position : add(item.position, offset) };
 }
 function reflected(item: Flat, axis: Axis, plane: number): Flat {
-  return {
-    ...item,
-    position: reflectPoint(item.position, axis, item.parent ? 0 : plane),
-    rotation: reflectRotation(item.rotation, axis),
-  };
+  const localPlane = item.parent ? 0 : plane;
+  if ('pivot' in item) {
+    // Axial vectors change handedness under reflection, linear directions do not.
+    const direction = reflectPoint(item.axis, axis);
+    if (item.motion === 'rotate') direction.forEach((v, i) => (direction[i] = -v));
+    return { ...item, pivot: reflectPoint(item.pivot, axis, localPlane), axis: direction };
+  }
+  const position = reflectPoint(item.position, axis, localPlane);
+  if ('dimensions' in item) return { ...item, position, rotation: reflectRotation(item.rotation, axis) };
+  return { ...item, position };
 }
-
 // Expand into the same validated assembly format used by hand-authored jobs.
 export function compileProcedural(input: unknown): Assembly {
   const spec = procedural.parse(input);
   const base = scope(spec.vars ?? {});
   const definitions = spec.components ?? {};
   let remaining = 1024;
-  function expand(nodes: Node[], outer: Scope): Flat[] {
+  function expand(nodes: Node[], outer: Scope, path: string[] = []): Flat[] {
     const out: Flat[] = [];
     for (const node of nodes)
       for (const spot of placements(node, outer)) {
@@ -257,8 +268,27 @@ export function compileProcedural(input: unknown): Assembly {
             if (!Object.hasOwn(inputs, key)) throw Error('Undeclared input: ' + key);
             inputs[key] = value(v, env);
           }
-          items = expand(def.nodes, scope(inputs, base));
+          if (path.includes(node.use)) throw Error('Recursive component: ' + node.use);
+          if (path.length >= 8) throw Error('Component nesting exceeds 8 levels');
+          items = expand(def.nodes, scope(inputs, base), [...path, node.use]);
           if (!items.length) throw Error('Empty component: ' + node.use);
+        } else if ('axis' in node) {
+          const times = node.times;
+          if (times && times.length !== node.keys.length) throw Error('Supply one time per key');
+          items = [
+            {
+              id: '$',
+              pivot: [0, 0, 0],
+              motion: node.motion ?? 'rotate',
+              axis: vector(node.axis, env),
+              keys: node.keys.map((v, i) => ({
+                at: times ? value(times[i], env) : i / (node.keys.length - 1),
+                value: value(v, env),
+              })),
+            },
+          ];
+        } else if ('group' in node) {
+          items = [{ id: '$', position: [0, 0, 0] }];
         } else {
           items = [
             {
@@ -286,6 +316,21 @@ export function compileProcedural(input: unknown): Assembly {
       }
     return out;
   }
-  const parts = expand(spec.nodes, base);
-  return customAssembly.parse({ kind: 'custom', name: spec.name, parts, joints: [] });
+
+  const flat = expand(spec.nodes, base);
+  const parts: Part[] = [],
+    groups: Group[] = [],
+    joints: Joint[] = [];
+  for (const node of flat) {
+    if ('dimensions' in node) parts.push(node);
+    else if ('pivot' in node) joints.push(node);
+    else groups.push(node);
+  }
+  return customAssembly.parse({
+    kind: 'custom',
+    name: spec.name,
+    parts,
+    joints,
+    ...(groups.length ? { groups } : {}),
+  });
 }

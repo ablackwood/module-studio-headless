@@ -39,9 +39,7 @@ for (const name of ['pallet', 'excavator']) {
   const read = (dir: string) =>
     JSON.parse(readFileSync('benchmarks/' + dir + '/' + name + '.json', 'utf8'))[0].args.recipe;
   const orig = read('workflows');
-  if (name === 'excavator') continue;
-  let spec;
-  spec = read('procedural');
+  const spec = read('procedural');
   it('matches every authored ' + name + ' body, finish and motion key', () => {
     const canonical = (x: unknown) =>
       JSON.parse(JSON.stringify(x, (_, v) => (typeof v === 'number' ? Number(v.toFixed(8)) : v)));
@@ -113,4 +111,38 @@ it('builds reusable components with scoped arguments, offsets and independent na
   expect(() => build([{ ...instance, args: { bad: 3 } }], { components })).toThrow(/Undeclared/);
   expect(() => build([instance])).toThrow(/Unknown component/);
   expect(() => build([instance, instance], { components })).toThrow(/Duplicate/);
+});
+
+it('mirrors nested groups and both kinds of joints in local space', () => {
+  const components = {
+    pin: {
+      nodes: [
+        { id: '$', axis: [1, 0, 0], keys: [0, 90, 0], at: [0.2, 0, 0] },
+        { id: 'slide', motion: 'translate', axis: [1, 0, 0], keys: [0, 0.5], parent: '$' },
+        { ...box, parent: 'slide', at: [0.5, 0, 0] },
+      ],
+    },
+    frame: {
+      nodes: [
+        { id: 'root', group: true },
+        { id: 'joint', use: 'pin', parent: 'root', at: [1, 0, 0] },
+      ],
+    },
+  };
+  const s = build([{ id: 'a', at: [2, 0, 0], use: 'frame', mirror: { axis: 'x', id: 'b' } }], { components });
+  expect(s.groups![1].position[0]).toBe(-2);
+  expect(s.joints.find((j) => j.id === 'bjoint')!).toMatchObject({
+    id: 'bjoint',
+    parent: 'broot',
+    pivot: [-1.2, 0, 0],
+  });
+  expect(s.joints.find((j) => j.id === 'bjoint')!.axis[0]).toBe(1);
+  expect(s.joints.find((j) => j.id === 'bjointslide')!.axis[0]).toBe(-1);
+  expect(s.parts[1]).toMatchObject({ parent: 'bjointslide', position: [-0.5, 0, 0] });
+});
+it('rejects cyclic definitions, invalid keyframes and empty groups', () => {
+  const instance = { id: 'n', use: 'loop' };
+  expect(() => build([instance], { components: { loop: { nodes: [instance] } } })).toThrow(/Recursive/);
+  expect(() => build([box, { id: 'j', axis: [1, 0, 0], keys: [0, 90], times: [0] }])).toThrow(/time/);
+  expect(() => build([box, { id: 'unused', group: true }])).toThrow(/Empty/);
 });
