@@ -151,3 +151,28 @@ it('retains expression-driven add, cut and common solids and rolls back empty re
   await expect(rt.buildRecipe(make('intersect', 100), 0)).rejects.toThrow();
   expect(rt.agentSnapshot().revision).toBe(0);
 });
+it('retains analytic edge finishes, open shells and tapered extrusions', async () => {
+  const rt = new StudioRuntime();
+  const volume = async (...steps: unknown[]) => (await rt.buildRecipe(job(...steps), 0, true)).volume * 1e9;
+  for (const kind of ['fillet', 'chamfer']) {
+    const v = await volume(box, { key: 'round', kind, edges: [['+x', '+z']], radius: 1 });
+    expect(v).toBeLessThan(6000);
+    expect(v).toBeGreaterThan(5950);
+  }
+  expect(await volume(box, { key: 'cup', kind: 'shell', open: '+z', wall: 2 })).toBeCloseTo(6000 - 26 * 16 * 8, 3);
+  expect(
+    await volume({
+      key: 'draft',
+      kind: 'extrude',
+      depth: 10,
+      endScale: 0.5,
+      points: [
+        [0, 0],
+        [4, 0],
+        [4, 4],
+        [0, 4],
+      ],
+    }),
+  ).toBeCloseTo(280 / 3, 3);
+  await expect(volume(box, { key: 'bad', kind: 'shell', open: '+z', wall: 14 })).rejects.toThrow();
+});

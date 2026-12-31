@@ -2,7 +2,7 @@ import { isCadPrimitive } from '../cad/validation';
 import { z } from 'zod';
 import { identifier, literal } from './partSpec';
 import { evaluateExpression } from './expression';
-import type { CadFeature, CadSource } from '../cad/types';
+import type { CadFeature, CadSource, CadPrimitive } from '../cad/types';
 import { prepareCad, preparedCadProject } from '../model/cad';
 import { geometryProtected } from '../model/solidBoolean';
 import { cloneDocument, unlockedObjectById } from '../model/helpers';
@@ -20,7 +20,13 @@ const points = z
   .array(z.tuple([dim, dim]))
   .min(3)
   .max(64);
-const extrude = z.strictObject({ ...key, kind: z.literal('extrude'), points, depth: dim });
+const extrude = z.strictObject({
+  ...key,
+  kind: z.literal('extrude'),
+  points,
+  depth: dim,
+  endScale: z.number().positive().optional(),
+});
 const revolve = z.strictObject({
   ...key,
   kind: z.literal('revolve'),
@@ -44,7 +50,19 @@ const booleanStep = z.strictObject({
   tool: primitive,
   at: xyz.optional(),
 });
-const step = z.union([primitive, booleanStep]);
+const side = z.enum(['+x', '-x', '+y', '-y', '+z', '-z']);
+const rounding = {
+  ...key,
+  radius: dim,
+  edges: z
+    .array(z.tuple([side, side]))
+    .min(1)
+    .max(12),
+};
+const fillet = z.strictObject({ ...rounding, kind: z.literal('fillet') });
+const chamfer = z.strictObject({ ...rounding, kind: z.literal('chamfer') });
+const shell = z.strictObject({ ...key, kind: z.literal('shell'), wall: dim, open: z.enum(['+z', '-z']) });
+const step = z.union([primitive, booleanStep, fillet, chamfer, shell]);
 export const recipeSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   mm: values.optional(),
@@ -82,6 +100,36 @@ function dimensions(recipe: Recipe) {
   return read;
 }
 function feature(s: Step, read: ReturnType<typeof dimensions>, prior?: CadSource): CadFeature {
+  if (s.kind === 'shell') {
+    const base = prior?.history[0].feature;
+    if (!base || prior!.history.length !== 1 || (base.kind !== 'box' && base.kind !== 'cylinder'))
+      throw Error('Shell needs a plain box or cylinder');
+    const wall = read(s.wall);
+    const height = base.kind === 'box' ? base.dimensions[2] : base.height;
+    if (wall < 1e-5 || wall >= height) throw Error('Invalid wall thickness');
+    const tool: CadPrimitive =
+      base.kind === 'box'
+        ? { kind: 'box', dimensions: [base.dimensions[0] - 2 * wall, base.dimensions[1] - 2 * wall, height] }
+        : { kind: 'cylinder', radius: base.radius - wall, height };
+    return { kind: 'boolean', operation: 'subtract', tool, position: [0, 0, s.open === '-z' ? -wall : wall] };
+  }
+  if (s.kind === 'fillet' || s.kind === 'chamfer') {
+    if (!prior?.topology) throw Error('Edge treatment needs a solid');
+    const edgeIds = s.edges.map((pair) => {
+      if (pair[0] === pair[1]) throw Error('Choose two different supporting faces');
+      const candidates = prior.topology!.edges.filter(
+        (e) =>
+          e.reliable &&
+          pair.every((label) => {
+            const suffix = '/box/plane/' + 'xyz'.indexOf(label[1]) + '/' + (label[0] === '+' ? 1 : -1);
+            return e.faces.some((f) => f.endsWith(suffix));
+          }),
+      );
+      if (candidates.length !== 1) throw Error('Missing or ambiguous edge');
+      return candidates[0].edgeId;
+    });
+    return { kind: s.kind, radius: read(s.radius), edgeIds };
+  }
   if (s.kind === 'boolean') {
     if (!prior) throw Error('Boolean needs a preceding solid');
     const tool = feature(s.tool, read);
@@ -95,7 +143,13 @@ function feature(s: Step, read: ReturnType<typeof dimensions>, prior?: CadSource
   }
   if (prior) throw Error('Only the first step may be a base solid');
   const profile = (pts: z.infer<typeof points>) => pts.map(([x, y]): [number, number] => [read(x), read(y)]);
-  if (s.kind === 'extrude') return { kind: 'extrude', profile: profile(s.points), depth: read(s.depth) };
+  if (s.kind === 'extrude')
+    return {
+      kind: 'extrude',
+      profile: profile(s.points),
+      depth: read(s.depth),
+      ...(s.endScale === undefined ? {} : { endScale: s.endScale }),
+    };
   if (s.kind === 'revolve') return { kind: 'revolve', profile: profile(s.points), angle: s.degrees };
   if (s.kind === 'loft')
     return { kind: 'loft', sections: s.sections.map((v) => ({ z: read(v.z), points: profile(v.points) })) };
