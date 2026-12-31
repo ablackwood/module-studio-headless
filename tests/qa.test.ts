@@ -16,3 +16,14 @@ it('welds seams and rejects open or malformed solids', () => {
   m.geometry.attributes.position.setX(0, NaN);
   expect(() => bodies(m)).toThrow(/Nonfinite/);
 });
+import { dimensions } from '../src/qa/spatial';
+it('checks world extents at assembly and part scope', () => {
+  const root = new Group().add(box('a'), box('b', 2));
+  root.scale.x = 2;
+  expect(
+    dimensions(bodies(root), [
+      { size: [6, 1, 1], tolerance: 0 },
+      { part: 'a', size: [1, 1, 1], tolerance: 0.1 },
+    ]),
+  ).toEqual([{ code: 'size.x', actual: 2, subject: 'a', level: 'error' }]);
+});
