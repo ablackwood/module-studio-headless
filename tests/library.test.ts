@@ -40,3 +40,17 @@ it('rigs the moving eye and piston with the requested stroke', () => {
   expect(model.parts.filter((p) => p.parent === 'slide')).toHaveLength(3);
   expect(() => lib.compile({ id: 'hydraulic-cylinder', args: { stroke: 0.6 } })).toThrow();
 });
+it('allows roller reuse with distinct widths and motion', () => {
+  const model = lib.assembly(
+    {
+      name: 'rig',
+      nodes: [
+        { id: 'one', use: 'roll' },
+        { id: 'two', use: 'roll', at: [1, 0, 0] },
+      ],
+    },
+    { roll: { id: 'roller', args: { turn: 60, width: 0.3 } } },
+  );
+  expect(model.joints.map((j) => j.keys[1].value)).toEqual([60, 60]);
+  expect(model.parts[0].dimensions[1]).toBe(0.3);
+});

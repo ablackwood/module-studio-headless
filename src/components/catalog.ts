@@ -1,8 +1,10 @@
+import { industrial } from './industrial';
 import { vehicle } from './vehicle';
 import { structure } from './structure';
 import { hardware } from './hardware';
 import { ComponentLibrary, type Entry } from './registry';
 export const builtins: Entry[] = [
+  ...industrial,
   ...vehicle,
   ...structure,
   ...hardware,

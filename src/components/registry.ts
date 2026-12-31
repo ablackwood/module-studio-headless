@@ -30,7 +30,10 @@ export class ComponentLibrary {
     return { nodes: entry.build({ ...entry.defaults, ...spec.args }) };
   }
   compile(spec: Spec) {
-    return compileProcedural({ name: spec.id, ...this.resolve(request.parse(spec)) });
+    const unit = this.resolve(request.parse(spec));
+    if (unit.nodes.some((n) => n.id === '$'))
+      return compileProcedural({ name: spec.id, components: { unit }, nodes: [{ id: 'unit', use: 'unit' }] });
+    return compileProcedural({ name: spec.id, ...unit });
   }
   assembly(recipe: z.infer<typeof procedural>, library: z.infer<typeof imports> = {}) {
     const components = { ...recipe.components };
