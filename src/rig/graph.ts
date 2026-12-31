@@ -35,3 +35,17 @@ export class Drivers {
     this.auto.forEach(visit);
   }
 }
+export const drive = z.strictObject({
+  from: id,
+  kind: z.enum(['gear', 'pulley', 'belt', 'chain']),
+  driver: z.number().positive(),
+  driven: z.number().positive(),
+  crossed: z.boolean().optional(),
+});
+export function driveRatio(d: z.infer<typeof drive>) {
+  if (d.kind === 'gear' || d.kind === 'chain') {
+    if (d.crossed || ![d.driver, d.driven].every(Number.isInteger))
+      throw Error('Expected integer tooth counts and uncrossed drive');
+  }
+  return ((d.kind === 'gear' || d.crossed ? -1 : 1) * d.driver) / d.driven;
+}

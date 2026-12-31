@@ -1,3 +1,4 @@
+import { drive, driveRatio } from './graph';
 import { ram, installRam } from './ram';
 import { arm, installArm } from './ik';
 import { Drivers, link } from './graph';
@@ -8,6 +9,7 @@ import { id } from './motion';
 export const rigSchema = z.strictObject({
   ik: z.array(arm).max(12).optional(),
   rams: z.array(ram).max(12).optional(),
+  drives: z.record(id, drive).optional(),
   links: z.record(id, link).optional(),
   pivots: z.record(id, z.string().min(1).max(81)).optional(),
 });
@@ -25,6 +27,12 @@ export function compileRig(input: Model, rig: Rig, design?: z.infer<typeof layou
     graph.add(name, [from], () => graph.joint(from).keys.map((k) => ({ ...k, value: k.value * ratio })));
   for (const a of rig.ik ?? []) installArm(graph, a);
   for (const r of rig.rams ?? []) installRam(graph, model, r);
+  for (const [name, d] of Object.entries(rig.drives ?? {})) {
+    if ([name, d.from].some((id) => graph.joint(id).motion !== 'rotate'))
+      throw Error('Drive requires rotating shafts');
+    const ratio = driveRatio(d);
+    graph.add(name, [d.from], () => graph.joint(d.from).keys.map((k) => ({ ...k, value: k.value * ratio })));
+  }
   graph.solve();
   return customAssembly.parse(model);
 }

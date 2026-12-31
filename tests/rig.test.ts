@@ -51,3 +51,11 @@ it('solves a swivel and piston and detects overtravel', () => {
   expect(solve(1).joints[2].keys[12].value).toBeCloseTo(Math.sqrt(3) - Math.sqrt(2), 5);
   expect(() => solve(0.1)).toThrow(/stroke/);
 });
+it('converts shaft rotation by tooth count or pulley diameter', () => {
+  for (const kind of ['gear', 'pulley', 'belt', 'chain']) {
+    const m = rig([...joint('a', 60), ...joint('b')], {
+      rig: { drives: { b: { kind, from: 'a', driver: 10, driven: 20, crossed: kind === 'belt' } } },
+    });
+    expect(m.joints[1].keys[1].value).toBe(['belt', 'gear'].includes(kind) ? -30 : 30);
+  }
+});
