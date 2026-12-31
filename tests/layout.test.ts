@@ -50,3 +50,13 @@ it('builds real hinge and slider joints around the chosen point', () => {
     solve({ place: { wheel: { to: 'axle', mate: { kind: 'hinge', axis: [0, 0, 0], keys: [0, 1] } } } }),
   ).toThrow();
 });
+it('distributes symmetrically by span or clear gap, including singletons', () => {
+  const spread = (n: number, extent: unknown) =>
+    compileProcedural({ name: 'row', nodes: [{ ...nodes[1], spread: ['x', n, extent] }] }).parts.map(
+      (p) => p.position[0],
+    );
+  expect(spread(3, 4)).toEqual([-2, 0, 2]);
+  expect(spread(2, { gap: 0.2 })).toEqual([-0.6, 0.6]);
+  expect(spread(1, 3)).toEqual([0]);
+  expect(() => spread(2, { gap: -1 })).toThrow();
+});

@@ -9,6 +9,7 @@ const vec = z.tuple([scalar, scalar, scalar]);
 const variables = z.record(z.string().refine(validParameterName), scalar);
 const grid = z.strictObject({ count: z.union([scalar, vec]), step: vec, take: scalar.optional() });
 const common = {
+  spread:z.tuple([z.enum(['x','y','z']),scalar,z.union([scalar,z.strictObject({gap:scalar})])]).optional(),
   vary: z
     .record(z.string().refine(validParameterName), z.tuple([scalar, scalar]))
     .refine((x) => Object.keys(x).length <= 16, 'At most 16 variation parameters')
@@ -134,6 +135,24 @@ function finish(color: z.infer<typeof part>['color'], env: Scope) {
 }
 type Placement = { env: Scope; suffix: string; offset: Triple };
 function* placements(node: Node, base: Scope): Generator<Placement> {
+  if(node.spread){
+    if(node.loop||node.grid||node.radial)throw Error('Use one pattern per node');
+    const [axis,qty,span]=node.spread,k='xyz'.indexOf(axis),n=count(value(qty,base));
+    let pitch:number;
+    if(typeof span==='object'){
+      if(!('size' in node)||node.rot||node.shape==='cone')throw Error('Gap requires an unrotated uniform part');
+      const gap=value(span.gap,base);
+      if(gap<0)throw Error('Negative gap');
+      pitch=value(node.size[k],base)+gap;
+    }else pitch=value(span,base)/Math.max(n-1,1);
+    if(!(pitch>0))throw Error('Positive spacing required');
+    for(let i=0;i<n;i++){
+      const offset:Triple=[0,0,0];
+      offset[k]=(i-(n-1)/2)*pitch;
+      yield {env:scope({i},base),suffix:String(i),offset};
+    }
+    return;
+  }
   if (node.loop) {
     if (node.grid || node.radial) throw Error('Use one pattern per node');
     const loop = node.loop,

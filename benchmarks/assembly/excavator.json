@@ -1,0 +1,483 @@
+[
+  {
+    "tool": "create_procedural_assembly",
+    "args": {
+      "recipe": {
+        "name": "excavator",
+        "nodes": [
+          {
+            "id": "base",
+            "size": [
+              2.4,
+              0.34,
+              1.55
+            ],
+            "at": [
+              0,
+              0.57,
+              0
+            ],
+            "color": "#273242"
+          },
+          {
+            "id": "beltL",
+            "shape": "roundedBox",
+            "size": [
+              2.96,
+              0.66,
+              0.38
+            ],
+            "at": [
+              0,
+              0.34,
+              -0.82
+            ],
+            "color": "#273242",
+            "mirror": {
+              "axis": "z",
+              "id": "beltR"
+            }
+          },
+          {
+            "id": "rollerL",
+            "use": "roller",
+            "at": [
+              0,
+              0.34,
+              -0.82
+            ],
+            "spread": [
+              "x",
+              3,
+              2
+            ]
+          },
+          {
+            "id": "rollerR",
+            "use": "roller",
+            "at": [
+              0,
+              0.34,
+              0.82
+            ],
+            "spread": [
+              "x",
+              3,
+              2
+            ]
+          },
+          {
+            "id": "slew",
+            "at": [
+              0,
+              0.74,
+              0
+            ],
+            "axis": [
+              0,
+              1,
+              0
+            ],
+            "keys": [
+              0,
+              0,
+              45,
+              45,
+              0
+            ]
+          },
+          {
+            "id": "boom",
+            "at": [
+              0.55,
+              0.6,
+              0
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "keys": [
+              0,
+              8,
+              22,
+              12,
+              0
+            ],
+            "parent": "slew"
+          },
+          {
+            "id": "stick",
+            "at": [
+              1.55,
+              1.05,
+              0
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "keys": [
+              0,
+              -12,
+              -18,
+              5,
+              0
+            ],
+            "parent": "boom"
+          },
+          {
+            "id": "curl",
+            "at": [
+              0.6,
+              -1.38,
+              0
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "keys": [
+              0,
+              -22,
+              -35,
+              10,
+              0
+            ],
+            "parent": "stick"
+          },
+          {
+            "id": "ring",
+            "shape": "cylinder",
+            "size": [
+              1.1,
+              0.17,
+              1.1
+            ],
+            "at": [
+              0,
+              0.085,
+              0
+            ],
+            "color": "#657282",
+            "parent": "slew"
+          },
+          {
+            "id": "platform",
+            "size": [
+              2.5,
+              0.28,
+              1.7
+            ],
+            "at": [
+              -0.25,
+              0.31,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "slew"
+          },
+          {
+            "id": "engine",
+            "shape": "roundedBox",
+            "size": [
+              1.1,
+              0.74,
+              1.55
+            ],
+            "at": [
+              -0.91,
+              0.82,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "slew"
+          },
+          {
+            "id": "cab",
+            "shape": "roundedBox",
+            "size": [
+              0.9,
+              1.12,
+              0.65
+            ],
+            "at": [
+              0.2,
+              1.01,
+              0.48
+            ],
+            "color": "#43839b",
+            "parent": "slew"
+          },
+          {
+            "id": "roof",
+            "size": [
+              1,
+              0.08,
+              0.74
+            ],
+            "at": [
+              0.2,
+              1.61,
+              0.48
+            ],
+            "color": "#273242",
+            "parent": "slew"
+          },
+          {
+            "id": "mount",
+            "size": [
+              0.4,
+              0.3,
+              0.4
+            ],
+            "at": [
+              0.55,
+              0.6,
+              0
+            ],
+            "color": "#f2a91f",
+            "parent": "slew"
+          },
+          {
+            "id": "vent",
+            "size": [
+              0.055,
+              0.41,
+              0.03
+            ],
+            "at": [
+              -0.94,
+              0.82,
+              0.78
+            ],
+            "color": "#273242",
+            "parent": "slew",
+            "spread": [
+              "x",
+              6,
+              0.6
+            ]
+          },
+          {
+            "id": "boomArm",
+            "size": [
+              1.872165,
+              0.24,
+              0.24
+            ],
+            "at": [
+              0.775,
+              0.525,
+              0
+            ],
+            "rot": [
+              0,
+              0,
+              34.114473
+            ],
+            "color": "#f2a91f",
+            "parent": "boom"
+          },
+          {
+            "id": "boomPin",
+            "shape": "cylinder",
+            "size": [
+              0.18,
+              0.45,
+              0.18
+            ],
+            "rot": [
+              90,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "boom"
+          },
+          {
+            "id": "stickArm",
+            "size": [
+              1.504792,
+              0.24,
+              0.24
+            ],
+            "at": [
+              0.3,
+              -0.69,
+              0
+            ],
+            "rot": [
+              0,
+              0,
+              -66.501434
+            ],
+            "color": "#f2a91f",
+            "parent": "stick"
+          },
+          {
+            "id": "stickPin",
+            "shape": "cylinder",
+            "size": [
+              0.18,
+              0.45,
+              0.18
+            ],
+            "rot": [
+              90,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "stick"
+          },
+          {
+            "id": "bucketPin",
+            "shape": "cylinder",
+            "size": [
+              0.15,
+              0.7,
+              0.15
+            ],
+            "rot": [
+              90,
+              0,
+              0
+            ],
+            "color": "#657282",
+            "parent": "curl"
+          },
+          {
+            "id": "back",
+            "size": [
+              0.09,
+              0.45,
+              0.7
+            ],
+            "at": [
+              0,
+              -0.2,
+              0
+            ],
+            "color": "#273242",
+            "parent": "curl"
+          },
+          {
+            "id": "blade",
+            "size": [
+              0.48,
+              0.075,
+              0.7
+            ],
+            "at": [
+              0.19,
+              -0.4,
+              0
+            ],
+            "color": "#273242",
+            "parent": "curl"
+          },
+          {
+            "id": "cheek-1",
+            "shape": "wedge",
+            "size": [
+              0.43,
+              0.32,
+              0.045
+            ],
+            "at": [
+              0.18,
+              -0.24,
+              -0.33
+            ],
+            "color": "#273242",
+            "parent": "curl",
+            "mirror": {
+              "axis": "z",
+              "id": "cheek1"
+            }
+          },
+          {
+            "id": "tooth",
+            "size": [
+              0.18,
+              0.055,
+              0.075
+            ],
+            "at": [
+              0.48,
+              -0.41,
+              0
+            ],
+            "color": "#657282",
+            "parent": "curl",
+            "spread": [
+              "z",
+              5,
+              0.56
+            ]
+          }
+        ]
+      },
+      "duration": 6,
+      "expectedRevision": 0,
+      "library": {
+        "roller": {
+          "id": "roller"
+        }
+      }
+    }
+  },
+  {
+    "tool": "validate_scene",
+    "args": {}
+  },
+  {
+    "tool": "save_project_file",
+    "args": {
+      "filePath": "output/excavator.moduleproj"
+    }
+  },
+  {
+    "tool": "open_project_file",
+    "args": {
+      "filePath": "output/excavator.moduleproj"
+    }
+  },
+  {
+    "tool": "render_preview",
+    "args": {
+      "view": "sheet",
+      "outputPath": "output/excavator.png"
+    }
+  },
+  {
+    "tool": "render_preview",
+    "args": {
+      "view": "sheet",
+      "jointAnimation": {
+        "name": "Articulation",
+        "time": 3
+      },
+      "outputPath": "output/raised.png"
+    }
+  },
+  {
+    "tool": "export_glb_file",
+    "args": {
+      "rootId": {
+        "$from": "0.result.rootId"
+      },
+      "outputPath": "output/excavator.glb"
+    }
+  },
+  {
+    "tool": "validate_glb_file",
+    "args": {
+      "filePath": "output/excavator.glb"
+    }
+  }
+]
