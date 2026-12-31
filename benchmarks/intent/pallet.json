@@ -1,0 +1,28 @@
+{
+  "intent": {
+    "type": "pallet",
+    "width": 1.2,
+    "depth": 0.8,
+    "runner": [
+      0.09,
+      0.1
+    ],
+    "deck": 0.025,
+    "boards": 5,
+    "runners": 3,
+    "inset": 0.015,
+    "cargo": [
+      0.194,
+      0.065,
+      0.094
+    ],
+    "count": 73,
+    "gap": 0.006,
+    "grid": [
+      6,
+      4
+    ]
+  },
+  "output": "output/pallet",
+  "expectedRevision": 0
+}

@@ -1,3 +1,6 @@
+import { intent } from './intent/schema';
+import { input as compileInput, plan } from './intent/plan';
+import { lstat } from 'node:fs/promises';
 import { receipt } from './agent-receipt';
 import { changes } from './agent-changes';
 import { shortName, sessionInput, checkpoint, reopen } from './agent-session';
@@ -134,6 +137,92 @@ export class AgentGateway {
   }
 
   register(server: McpServer) {
+    server.registerTool(
+      'studio_compile',
+      {
+        description:
+          'Build and verify plate, revise, pallet, hydraulic-lift, machine or wheel-loader intent. New absolute output stem. Saves editable project and STL or GLB. Earlier steps persist on failure. Use a fresh session. Discover studio_compile with query set to a type for its schema.',
+        inputSchema: compileInput,
+        annotations: { readOnlyHint: false, destructiveHint: true },
+      },
+      async (request, { signal }) => {
+        if (this.current().revision !== request.expectedRevision)
+          return fail('STALE_REVISION', 'Read studio_session_status');
+        let job;
+        try {
+          job = plan(request);
+          for (const path of job.paths) {
+            const found = await lstat(path).catch((e: NodeJS.ErrnoException) => {
+              if (e.code !== 'ENOENT') throw e;
+            });
+            if (found) throw Error('Output exists: ' + path);
+          }
+        } catch (e) {
+          return fail('INVALID_ARGUMENTS', e instanceof Error ? e.message : String(e));
+        }
+        const results: unknown[] = [],
+          media: CallToolResult['content'] = [];
+        const finish = (output: unknown, error = false) => {
+          const response = json(output, error);
+          response.content.push(...media);
+          return response;
+        };
+        for (const { tool, args } of job.steps) {
+          try {
+            const reply = await this.run(
+              { tool, args: substitute(args, results) as Record<string, unknown> },
+              signal,
+            );
+            const [first, ...extra] = reply.content;
+            media.push(...extra);
+            if (first?.type !== 'text') throw Error('Expected tool result');
+            const row = JSON.parse(first.text);
+            if (reply.isError || !row.ok)
+              return finish(
+                { ok: false, failedStep: results.length, tool, revision: this.current().revision, ...row },
+                true,
+              );
+            if (
+              (tool === 'list_objects' && row.result.length !== 1) ||
+              (tool === 'validate_scene' && row.result.length) ||
+              (tool === 'validate_glb_file' && !row.result.valid) ||
+              (tool === 'validate_mechanism_envelope' && !row.result.valid) ||
+              (tool === 'preview_mechanism_pose' && !row.result.ok)
+            ) {
+              return finish(
+                {
+                  ok: false,
+                  code: 'DESIGN_CHECK_FAILED',
+                  tool,
+                  failedStep: results.length,
+                  revision: this.current().revision,
+                  result: row.result,
+                },
+                true,
+              );
+            }
+            results.push(row);
+          } catch (e) {
+            return finish(
+              {
+                ok: false,
+                code: signal.aborted ? 'CANCELLED' : 'STEP_FAILED',
+                tool,
+                failedStep: results.length,
+                error: String(e).slice(0, 420),
+              },
+              true,
+            );
+          }
+        }
+        return finish({
+          ok: true,
+          revision: this.current().revision,
+          corrections: job.corrections,
+          results: results.map((row, i) => receipt(job.steps[i].tool, row)),
+        });
+      },
+    );
     server.registerTool(
       'studio_changes',
       {
@@ -311,6 +400,19 @@ export class AgentGateway {
       },
       async ({ query, tool }) => {
         if (tool !== undefined) {
+          if (tool === 'studio_compile') {
+            const selected = query ? intent.options.find((o) => o.shape.type.value === query) : intent;
+            if (!selected) return fail('INVALID_ARGUMENTS', 'Unknown design type');
+            return json({
+              ok: true,
+              tool,
+              readOnly: false,
+              schema: z.toJSONSchema(compileInput.extend({ intent: selected }), {
+                io: 'input',
+                unrepresentable: 'any',
+              }),
+            });
+          }
           const op = this.operations.get(tool);
           if (!op) return fail('UNKNOWN_TOOL', tool);
           return json({

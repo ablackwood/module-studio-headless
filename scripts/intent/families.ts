@@ -15,7 +15,7 @@ export function mountingPlate(p: Extract<Intent, { type: 'plate' }>) {
     ],
   };
 }
-export function pallet(p: Extract<Intent, { type: 'pallet' }>) {
+export function pallet(p: Extract<Intent, { type: 'pallet' }>, corrections?: string[]) {
   const {
     width: w,
     depth: d,
@@ -26,8 +26,15 @@ export function pallet(p: Extract<Intent, { type: 'pallet' }>) {
     count,
     gap,
   } = p;
-  const cols = Math.floor((w + gap) / (x + gap) + 1e-9),
-    rows = Math.floor((d + gap) / (z + gap) + 1e-9);
+  const maxCols = Math.floor((w + gap) / (x + gap) + 1e-9),
+    maxRows = Math.floor((d + gap) / (z + gap) + 1e-9);
+  let [cols, rows] = p.grid ?? [maxCols, maxRows];
+  if (corrections && (cols > maxCols || rows > maxRows) && maxCols && maxRows) {
+    cols = Math.min(cols, maxCols);
+    rows = Math.min(rows, maxRows);
+    corrections.push('Grid limited to ' + cols + ' x ' + rows + ' with all cargo retained');
+  }
+  if (cols > maxCols || rows > maxRows) throw Error('Grid exceeds deck');
   const span = round(w - r - 2 * p.inset);
   if (!cols || !rows || span < r * (p.runners - 1) - 1e-9) throw Error('Cargo or runners do not fit');
   const dx = round(x + gap),

@@ -1,0 +1,13 @@
+{
+  "intent": {
+    "type": "revise",
+    "source": "output/plate.moduleproj",
+    "set": {
+      "pitch": "72 mm",
+      "thickness": "0.25 in"
+    }
+  },
+  "output": "output/plate-edited",
+  "expectedRevision": 0,
+  "mesh": "plate"
+}

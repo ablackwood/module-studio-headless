@@ -64,12 +64,16 @@ export function plan(request: z.infer<typeof input>) {
         expectedRevision,
       });
     } else if (p.type === 'pallet')
-      add('create_procedural_assembly', { recipe: pallet(p), duration, expectedRevision });
+      add('create_procedural_assembly', {
+        recipe: pallet(p, request.correct ? corrections : undefined),
+        duration,
+        expectedRevision,
+      });
     else {
       const m = p.type === 'wheel-loader' ? vehicle(p) : p;
       for (const b of m.blocks)
         for (const part of b.items)
-          if ('axle' in part && part.width * 2 >= part.diameter) {
+          if ('axle' in part && (part.width * 2 >= part.diameter || part.width >= part.span)) {
             if (!request.correct) throw Error('Tires must be narrower than their radius');
             const width = Math.min(0.45 * part.diameter, 0.9 * part.span);
             corrections.push(part.axle + ' tire width ' + part.width + ' -> ' + width);
@@ -104,6 +108,7 @@ export function plan(request: z.infer<typeof input>) {
         ? [String(s.args.outputPath)]
         : [],
   );
+  if (p.type === 'hydraulic-lift') paths.push(mesh + '.mechanism.json');
   if (new Set(paths).size !== paths.length) throw Error('Duplicate output paths');
   return { steps, corrections, paths };
 }

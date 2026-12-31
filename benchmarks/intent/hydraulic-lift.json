@@ -1,0 +1,9 @@
+{
+  "intent": {
+    "type": "hydraulic-lift",
+    "armLength": 1,
+    "liftDegrees": 60
+  },
+  "output": "output/hydraulic-lift/lift",
+  "expectedRevision": 0
+}

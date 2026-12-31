@@ -355,7 +355,7 @@ revolved profile with a 16 mm through-hole and a four-view inspection sheet.
 
 Run `node bin/mcp.mjs --agent` over stdio. With no flags the original named tools and full results remain available. `--compact` keeps those named tools with smaller replies. Configure the flag on the MCP server, not on the batch CLI. The original CLI and cloud job interfaces are unchanged.
 
-The six entry points in agent mode are:
+Agent mode provides seven entry points.
 
 | Tool | Usage |
 | --- | --- |
@@ -364,6 +364,7 @@ The six entry points in agent mode are:
 | studio_alias | Set a map of object aliases at the current revision. Pass an empty object to list them. Use null to remove a binding. |
 | studio_session | Use `{"action":"save","expectedRevision":1,"filePath":"/tmp/example.studio-session"}` for a new checkpoint. Resume with `action:"resume"` and the receiving process's current revision. |
 | studio_batch | Run up to 64 synchronous batchable operations atomically, or sequence up to 64 named tool calls. |
+| studio_compile | [Build and export a design intent](docs/intent.md) in a single agent call. |
 | studio_changes | Request net changes with `{"sinceRevision":1}`. For additional pages pass nextOffset as offset and pin atRevision to the first response revision. |
 
 Use absolute local paths. Check session status and save existing work before replacing a project. Checkpoints preserve the native project and up to 256 object aliases. They exclude undo history, temporary CAD analysis handles, in-flight jobs and prior save paths. Resume replaces the project, advances the receiving revision and invalidates prior change history. Only the eight latest observed revisions of this project are retained for deltas. A changed source or engineering table may affect a mesh without changing its object record. Reinspect dependencies when needed.

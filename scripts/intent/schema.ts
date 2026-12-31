@@ -102,6 +102,7 @@ export const load = z.strictObject({
   runners: positive.int().min(2).max(64),
   inset: num.nonnegative().default(0),
   cargo: size,
+  grid: z.tuple([positive.int(), positive.int()]).optional(),
   count: positive.int().max(150),
   gap: num.nonnegative().default(0),
   finishes,

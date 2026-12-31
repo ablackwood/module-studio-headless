@@ -147,3 +147,7 @@ node --import tsx benchmarks/run.mjs output/loader-1 benchmarks/rigging loader
 ```
 
 The profile changes only the wire format of studio_batch. Score the recorded operation inputs and replies with the same output-directory normalization and verification tokens as batch. Count catalog tokens separately. Keep the same validation and expected failure steps. The optional local checks and game exports do not contribute to the modeling score. See [receipt semantics](../docs/receipts.md).
+
+### Intent compiler comparison
+
+Use the two receipt commands above with STUDIO_BENCH_PROFILE=intent and benchmarks/intent as the workflow directory. Choose new output directories for each trial. The complete design intent travels over MCP and contributes to the score. Local plan expansion labels the returned receipts for the unchanged verifier. The plate revision also sends the original rejected edit and a follow-up parameter inspection as two separately metered calls. The high-level loader example in the documentation does not replace the detailed loader input.

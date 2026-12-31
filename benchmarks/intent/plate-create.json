@@ -1,0 +1,16 @@
+{
+  "intent": {
+    "type": "plate",
+    "name": "Crew mounting plate",
+    "mm": [
+      110,
+      30,
+      5
+    ],
+    "pitch": 68,
+    "bore": 4.6
+  },
+  "output": "output/plate",
+  "expectedRevision": 0,
+  "mesh": "original"
+}
