@@ -1,6 +1,8 @@
+import {createLibrary} from '../src/components/catalog';
+import {request as componentRequest,imports} from '../src/components/registry';
 import {recipeSchema,editRecipe,inspectRecipe,listRecipeEdges} from '../src/engineering/recipe';
 import {plateInput,plateSpec} from '../src/engineering/compact';
-import { compileProcedural, procedural } from '../src/agent/procedural';
+import { procedural } from '../src/agent/procedural';
 import { AgentGateway } from './agent-gateway';
 import { compactReply } from './agent-replies';
 import { createPartInput, inspectPartInput, updatePartInput } from '../src/engineering/partSpec';
@@ -431,13 +433,28 @@ export function createStudioMcpServer(
     feature: bracketFeature(dimensions), name: 'Drilled L bracket', expectedRevision,
   }));
 
+  const library=createLibrary();
+  tool('create_component',{
+    description:'Build one editable library component by id. Meters and degrees. dryRun checks dimensions without changing the scene.',
+    inputSchema:{...componentRequest.shape,expectedRevision:revision,parentId:objectId.optional(),duration:z.number().min(.1).max(120).default(4),dryRun:z.boolean().optional()},annotations:edit
+  },async({id,args,expectedRevision,parentId,duration,dryRun})=>{
+    try{
+      const current=runtime.agentSnapshot().revision;
+      if(current!==expectedRevision)throw Error('STALE_REVISION');
+      const model=library.compile({id,args});
+      const result=dryRun?{ok:true,revision:current,result:{parts:model.parts.length,joints:model.joints.length}}:runtime.createAssembly(model,duration,expectedRevision,parentId);
+      return {isError:!result.ok,content:[{type:'text',text:JSON.stringify(result)}]};
+    }catch(e){const error=e instanceof Error?e.message:String(e);
+      return {isError:true,content:[{type:'text',text:JSON.stringify({ok:false,code:error==='STALE_REVISION'?error:'COMPONENT_ERROR',error})}]};
+    }
+  });
   tool('create_procedural_assembly', {
     description: 'Compile named nodes into one editable assembly. Meters, degrees, scalar variables and arithmetic. Set dryRun for validated counts without writing.',
-    inputSchema: { recipe: procedural, expectedRevision: revision, parentId: objectId.optional(),
+    inputSchema: { recipe: procedural, library:imports.optional(), expectedRevision: revision, parentId: objectId.optional(),
       duration: z.number().min(0.1).max(120).default(4), dryRun: z.boolean().optional() }, annotations: edit,
-  }, async ({ recipe, expectedRevision, duration, parentId, dryRun }) => {
+  }, async ({ recipe, library:definitions, expectedRevision, duration, parentId, dryRun }) => {
     try {
-      const compiled = compileProcedural(recipe);
+      const compiled = library.assembly(recipe,definitions);
       const counts = { parts: compiled.parts.length, joints: compiled.joints.length, groups: compiled.groups?.length ?? 0 };
       const current = runtime.agentSnapshot().revision;
       if (expectedRevision !== current) return { isError: true, content: [{ type: 'text', text: JSON.stringify({

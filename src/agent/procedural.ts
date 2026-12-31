@@ -118,7 +118,7 @@ function scope(defs: Record<string, Scalar>, base: Scope = new Map()) {
   return env;
 }
 
-type Node = z.infer<typeof nodeSchema>;
+export type Node = z.infer<typeof nodeSchema>;
 function count(n: number, max = 184) {
   if (!Number.isSafeInteger(n) || n < 1 || n > max) throw Error('Count must be an integer from 1 to ' + max);
   return n;
