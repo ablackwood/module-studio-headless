@@ -32,6 +32,7 @@ const report = {
 for (const name of cases) {
   const steps = await json(join(workflows, name + '.json')).catch((error) => {
     if (error.code !== 'ENOENT') throw error;
+    if (workflows === join(here,'rigging')) return json(join(here,name==='pallet'?'assembly':name==='plate-create'?'cad':'workflows',name+'.json'));
     if (workflows === join(here,'assembly')) return json(join(here,name==='plate-create'?'cad':name==='excavator'||name==='loader'?'library':name==='pallet'?'procedural':'workflows',name+'.json'));
     if (loader && workflows === join(here,'cad')) return json(join(here,'procedural','loader.json'));
     if (workflows === join(here,'library')) return json(join(here, name==='plate-create'?'cad':name==='pallet'?'procedural':'workflows',name+'.json'));

@@ -67,3 +67,7 @@ it('rolls wheels, steers tighter inside and counter-rotates tracks', () => {
   expect(run({ ...pair, kind: 'tracks', radius: 1, distance: [0, 0], yaw: [0, 45] })).toEqual([-45, 45]);
   expect(run({ ...pair, kind: 'steering', wheelbase: 2, angle: [0, 45] })).toEqual([63, 34]);
 });
+it('schedules delayed repeated cycles with a dwell', () => {
+  const m = rig(joint('a'), { rig: { cycles: { a: { to: 45, delay: 0.2, hold: 0.5, repeat: 2 } } } });
+  expect(m.joints[0].keys.map((k) => k.value)).toEqual([0, 0, 45, 45, 0, 45, 45, 0]);
+});

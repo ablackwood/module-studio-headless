@@ -1,3 +1,4 @@
+import { animate, cycle } from './motion';
 import { vehicle, installVehicle } from './vehicle';
 import { drive, driveRatio } from './graph';
 import { ram, installRam } from './ram';
@@ -12,6 +13,7 @@ export const rigSchema = z.strictObject({
   rams: z.array(ram).max(12).optional(),
   drives: z.record(id, drive).optional(),
   vehicles: z.array(vehicle).max(24).optional(),
+  cycles: z.record(id, cycle).optional(),
   links: z.record(id, link).optional(),
   pivots: z.record(id, z.string().min(1).max(81)).optional(),
 });
@@ -36,6 +38,7 @@ export function compileRig(input: Model, rig: Rig, design?: z.infer<typeof layou
     graph.add(name, [d.from], () => graph.joint(d.from).keys.map((k) => ({ ...k, value: k.value * ratio })));
   }
   for (const v of rig.vehicles ?? []) installVehicle(graph, v);
+  for (const [name, c] of Object.entries(rig.cycles ?? {})) graph.add(name, [], () => animate(c));
   graph.solve();
   return customAssembly.parse(model);
 }
