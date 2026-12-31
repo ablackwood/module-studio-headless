@@ -16,3 +16,16 @@ it('creates configurable editable components and rejects invalid input before wr
   expect(r.createAssembly(model, 4, 0).ok).toBe(true);
   expect(r.agentSnapshot().revision).toBe(1);
 });
+it('expands each default as a valid editable assembly', () => {
+  for (const item of builtins) {
+    const model = lib.compile({ id: item.id });
+    expect(model.parts.length).toBeGreaterThan(0);
+    const runtime = new StudioRuntime();
+    const r = runtime.createAssembly(model, 4, 0);
+    if (!r.ok) throw Error(item.id + ': ' + r.error);
+  }
+});
+it('bounds hardware counts and bore sizes', () => {
+  expect(() => lib.compile({ id: 'spring', args: { turns: 999 } })).toThrow();
+  expect(() => lib.compile({ id: 'washer', args: { bore: 1 } })).toThrow();
+});
