@@ -1,3 +1,4 @@
+import {gameInput,exportGameAsset} from './game/index';
 import {inspectVisual,inspectionInput} from './inspection';
 import {inspectFile,fixFile} from './quality';
 import {options as qualityChecks} from '../src/qa/report';
@@ -584,6 +585,10 @@ export function createStudioMcpServer(
     description:'New PNG sheet or offline HTML viewer from a rigid GLB or binary STL. Optional named parts, camera views, explosion, section in meters, QA highlights or before file. Absolute paths.',
     inputSchema:inspectionInput.shape,annotations:edit
   },args=>invokeRuntime(()=>inspectVisual(args)));
+  tool('export_game_asset',{
+    description:'Export rigid texture-free GLB or binary STL to a new absolute directory. Foundry Vale LODs, collision boxes, footprint and sockets in meters. Returns manifest path.',
+    inputSchema:gameInput.shape,annotations:edit
+  },args=>invokeRuntime(()=>exportGameAsset(args)));
   tool('inspect_model_file',{
     description:'Check rigid texture-free GLB or binary STL geometry. Units in meters. Optional dimensions, connection, collision, alignment, motion and printing. Review is advisory.',
     inputSchema:{filePath:z.string().min(1).max(4096),checks:qualityChecks.optional()},annotations:readOnly

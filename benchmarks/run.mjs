@@ -178,13 +178,17 @@ for (const name of cases) {
 
 const { verify } = await import(loader ? './loader/verify.mjs' : './verify.mjs');
 await verify(out);
-if (process.env.STUDIO_BENCH_QA === '1') {
+if (process.env.STUDIO_BENCH_QA === '1' || process.env.STUDIO_BENCH_GAME === '1') {
   const { quality } = await import('./quality.mjs');
   await quality(out, loader);
 }
 if (process.env.STUDIO_BENCH_VISUAL === "1") {
   const { visual } = await import("./visual.mjs");
   await visual(out);
+}
+if (process.env.STUDIO_BENCH_GAME === '1') {
+  const { game } = await import('./game.mjs');
+  await game(out);
 }
 const checks = await json(join(out, 'checks.json'));
 const replay = [];
