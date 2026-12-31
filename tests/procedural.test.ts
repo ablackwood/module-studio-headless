@@ -52,3 +52,25 @@ for (const name of ['pallet', 'excavator']) {
     expect(canonical(sort(result.joints))).toEqual(canonical(sort(orig.joints)));
   });
 }
+
+import { Euler, Vector3 } from 'three';
+it('reflects a rotated asymmetric wedge with right-handed rotations and named copies', () => {
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const [part, copy] = build([
+      { ...box, shape: 'wedge', at: [1, 2, 3], rot: [17, 42, -28], mirror: { axis, plane: 0.5, id: 'other' } },
+    ]).parts;
+    expect(copy.id).toBe('other');
+    const point = (p: typeof part, z: number) => {
+      const [x, y, w] = p.rotation!.map((n) => (n * Math.PI) / 180);
+      return new Vector3(0.5, -0.5, z).applyEuler(new Euler(x, y, w)).add(new Vector3(...p.position));
+    };
+    const expected = point(part, 0.5);
+    expected[axis] = 1 - expected[axis];
+    expect(point(copy, -0.5).distanceTo(expected)).toBeLessThan(1e-8);
+  }
+  expect(() => build([{ ...box, mirror: { axis: 'x', id: 'box' } }])).toThrow(/Duplicate/);
+});
+it('drops grid accumulation noise without rounding authored high precision positions', () => {
+  const p = build([{ ...box, at: [-0.5, 0.123456789012345, 0], grid: { count: 4, step: [0.2, 0, 0] } }]);
+  expect(p.parts[3].position).toEqual([0.1, 0.123456789012345, 0]);
+});

@@ -1,3 +1,4 @@
+import { Euler, Matrix4 } from 'three';
 import { z } from 'zod';
 import { evaluateExpression, expressionNames, validParameterName } from '../engineering/expression';
 import { customAssembly } from './customAssembly';
@@ -7,6 +8,13 @@ const vec = z.tuple([scalar, scalar, scalar]);
 const variables = z.record(z.string().refine(validParameterName), scalar);
 const grid = z.strictObject({ count: z.union([scalar, vec]), step: vec, take: scalar.optional() });
 const common = {
+  mirror: z
+    .strictObject({
+      axis: z.enum(['x', 'y', 'z']),
+      plane: scalar.optional(),
+      id: z.string().min(1).max(80).optional(),
+    })
+    .optional(),
   grid: grid.optional(),
   radial: z
     .strictObject({
@@ -134,8 +142,36 @@ function* placements(node: Node, base: Scope): Generator<Placement> {
   }
   yield { env: base, suffix: '', offset: [0, 0, 0] };
 }
+// Shorten decimal placement results only within the rounding error of a few
+// operations. Keep higher-precision authored coordinates outside that tolerance.
+function clean(n: number) {
+  const rounded = Number(n.toFixed(12));
+  return Math.abs(rounded - n) <= 4 * Number.EPSILON * Math.max(1, Math.abs(n)) ? rounded : n;
+}
 function add(a: Triple, b: Triple): Triple {
-  return a.map((v, i) => v + b[i]) as Triple;
+  return a.map((v, i) => clean(v + b[i])) as Triple;
+}
+
+type Axis = 'x' | 'y' | 'z';
+const index = (axis: Axis) => ({ x: 0, y: 1, z: 2 })[axis];
+function reflectPoint(position: Triple, axis: Axis, plane = 0): Triple {
+  const result: Triple = [...position];
+  const k = index(axis);
+  result[k] = clean(2 * plane - position[k]);
+  return result;
+}
+// S_world * R * S_localZ has determinant +1. All supported primitives, including
+// the triangular prism and Y-axis frustum, are invariant under local Z reflection.
+function reflectRotation(rotation: Triple | undefined, axis: Axis): Triple | undefined {
+  if (!rotation && axis === 'z') return;
+  const [x, y, z] = rotation ?? [0, 0, 0],
+    rad = Math.PI / 180;
+  const r = new Matrix4().makeRotationFromEuler(new Euler(x * rad, y * rad, z * rad));
+  const sign: Triple = [1, 1, 1];
+  sign[index(axis)] = -1;
+  r.premultiply(new Matrix4().makeScale(...sign)).multiply(new Matrix4().makeScale(1, 1, -1));
+  const result = new Euler().setFromRotationMatrix(r);
+  return [result.x / rad, result.y / rad, result.z / rad];
 }
 
 // Expand into the same validated assembly format used by hand-authored jobs.
@@ -158,6 +194,16 @@ export function compileProcedural(input: unknown): Assembly {
         rotation: node.rot ? vector(node.rot, env) : undefined,
         metalness: node.metalness === undefined ? undefined : value(node.metalness, env),
       });
+      if (node.mirror) {
+        const { axis, plane, id } = node.mirror;
+        const part = output.parts.at(-1)!;
+        output.parts.push({
+          ...part,
+          id: (id ?? node.id + 'Mirror') + spot.suffix,
+          position: reflectPoint(position, axis, value(plane ?? 0, env)),
+          rotation: reflectRotation(part.rotation, axis),
+        });
+      }
     }
   return customAssembly.parse(output);
 }
