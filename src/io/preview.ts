@@ -4,6 +4,8 @@ import { Box3, Color, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Object3D, Sk
 export const previewViews = ['iso', 'front', 'right', 'top', 'sheet'] as const;
 export type PreviewView = typeof previewViews[number];
 export interface PreviewLighting {
+  frame?: Box3;
+  fill?: number;
   shading?: 'flat' | 'smooth';
   shadows?: boolean;
 }
@@ -202,6 +204,7 @@ function drawView(scene: Object3D, view: keyof typeof directions, image: PNG, ti
       : undefined;
     meshes.push({ mesh, vertices, normals });
   });
+  if (lighting.frame) bounds.copy(lighting.frame).applyMatrix4(rotation);
   const span = bounds.getSize(new Vector3());
   const extent = Math.max(span.x, span.y);
   if (!Number.isFinite(extent) || extent <= 0) throw new Error(`No renderable geometry in ${view} view.`);
@@ -212,7 +215,7 @@ function drawView(scene: Object3D, view: keyof typeof directions, image: PNG, ti
   const pixels = new Uint32Array(size * size);
   if (!transparent) pixels.fill(0xf1f4f8);
   const center = bounds.getCenter(new Vector3());
-  const scale = 0.86 * size / extent;
+  const scale = (lighting.fill ?? 0.86) * size / extent;
   const shadows = (lighting.shadows ?? smooth) ? new ShadowMap(size, span.length() * scale / 2) : undefined;
   for (const { mesh, vertices } of meshes) {
     for (const point of vertices) {

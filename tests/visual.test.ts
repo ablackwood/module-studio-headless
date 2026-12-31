@@ -11,3 +11,12 @@ function box(name = 'base', x = 0) {
 it('renders every standardized angle including underside', () => {
   for (const view of angle.options) expect(PNG.sync.read(picture(box(), view, 96)).width).toBe(96);
 });
+import { automatic } from '../src/visual/view';
+it('prioritizes broad faces and fits translated models', () => {
+  const m = box();
+  m.scale.y = 0.1;
+  expect(automatic(m)[1]).toBe('top');
+  const original = picture(m, 'iso', 128);
+  m.position.x = 32;
+  expect(picture(m, 'iso', 128)).toEqual(original);
+});
