@@ -1,3 +1,4 @@
+import { declaration } from '../vehicle/schema';
 import { compileRig, rigSchema } from '../rig/compile';
 import { principal, direction } from '../rig/motion';
 import { arrange, layout } from '../assembly/layout';
@@ -88,6 +89,7 @@ export const component = z.strictObject({
   nodes: z.array(nodeSchema).min(1).max(184),
 });
 export const procedural = z.strictObject({
+  vehicle: declaration.optional(),
   rig: rigSchema.optional(),
   layout: layout.optional(),
   seed: z.number().int().min(0).max(4294967295).optional(),
