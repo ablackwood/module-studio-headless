@@ -30,12 +30,15 @@ export class AssemblyPlans {
       plan: structuredClone({ ...plan, library }),
     });
   }
-  revise(state: State, root: string, replacements: Plan['library'], vars: Record<string, number>) {
+  current(state:State,root:string){
     const saved = this.plans.get(root);
     if (!saved || saved.generation !== state.generation || !state.project.objectsById[root])
       throw Error('Unknown session assembly');
     if (capture(state.project, root) !== saved.state) throw Error('Assembly was edited outside the recipe');
-    const next = structuredClone(saved.plan);
+    return structuredClone(saved.plan);
+  }
+  revise(state: State, root: string, replacements: Plan['library'], vars: Record<string, number>) {
+    const next = this.current(state,root);
     for (const [key, spec] of Object.entries(replacements)) {
       if (!Object.hasOwn(next.library, key)) throw Error('Unknown library slot: ' + key);
       next.library[key] = this.catalog.pin(spec);

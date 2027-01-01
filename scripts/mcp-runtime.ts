@@ -1,3 +1,5 @@
+import {vehicleSidecar} from '../src/vehicle/package';
+import type {Profile} from '../src/vehicle/compiler';
 import {runRecipe} from '../src/engineering/recipe';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
@@ -27,7 +29,7 @@ const studioRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exportsDir = resolve(studioRoot, 'exports');
 export function assertSafeOutputPath(
   filePath: string,
-  expectedExtension: '.moduleproj' | '.glb' | '.stl' | '.png' | '.html' | '.studio-session',
+  expectedExtension: '.moduleproj' | '.glb' | '.stl' | '.png' | '.html' | '.studio-session' | '.json',
   allowExportsOverwrite = false,
 ): string {
   if (!filePath || !isAbsolute(filePath)) {
@@ -261,15 +263,18 @@ export class StudioRuntime {
     outputPath: string;
     options?: ExportOptions;
     runtimeRig?: boolean;
+    vehicle?: Profile;
     allowExportsOverwrite?: boolean;
   }): Promise<{
     outputPath: string;
     sidecarPath?: string;
+    vehiclePath?: string;
     report: ExportReport;
     khronos: { numErrors: number; numWarnings: number; messages: unknown[] };
     activeMode: 'headless';
   }> {
     const resolvedGlb = assertSafeOutputPath(options.outputPath, '.glb', options.allowExportsOverwrite);
+    const vehiclePath=options.vehicle?assertSafeOutputPath(resolvedGlb.replace(/\.glb$/i,'.vehicle.json'),'.json',options.allowExportsOverwrite):undefined;
     const exportOpts = readExportOptions(options.options ?? {});
     const { project, activeMode } = await this.readActiveProject();
     await mkdir(dirname(resolvedGlb), { recursive: true });
@@ -293,7 +298,12 @@ export class StudioRuntime {
     }
 
     const validation = await validateBytes(glbBytes, { maxIssues: 100 });
+    if(vehiclePath&&options.vehicle){
+      if(validation.issues.numErrors)throw Error('Cannot bind invalid GLB')
+      await writeFile(vehiclePath,JSON.stringify(await vehicleSidecar(options.vehicle,Uint8Array.from(glbBytes).buffer)))
+    }
     return {
+      ...(vehiclePath?{vehiclePath}:{}),
       outputPath: resolvedGlb,
       ...(sidecarPath ? { sidecarPath } : {}),
       report,

@@ -155,3 +155,40 @@ it('covers bed lift between key poses and agrees across time steps and mirrors',
   ]);
   expect(a.state.xM).toBeCloseTo(split.state.xM, 8);
 });
+import { exportGameAsset } from '../scripts/game';
+it('verifies every game LOD with its own digest and rejects rescaled geometry', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vehicle-game-'));
+  try {
+    const r = new StudioRuntime(),
+      recipe = fixture();
+    const a = r.createAssembly(compileProcedural(recipe), 4, 0);
+    if (!a.ok) throw Error(a.error);
+    const filePath = join(dir, 'tipper.glb'),
+      directory = join(dir, 'lod');
+    await r.exportGlbFile({
+      rootId: a.result.rootId,
+      outputPath: filePath,
+      options: { compression: 'meshopt' },
+      vehicle: compileVehicle(recipe),
+    });
+    await exportGameAsset({ filePath, directory, vehicleMotion: true });
+    for (let level = 0; level < 3; level++) {
+      const base = join(directory, 'base-lod' + level);
+      const verified = await verifyVehicle(
+        Uint8Array.from(await readFile(base + '.glb')).buffer,
+        await readFile(base + '.vehicle.json', 'utf8'),
+      );
+      expect(verified.nodes.frontSL).toBeDefined();
+    }
+    await expect(
+      exportGameAsset({
+        filePath,
+        directory: join(dir, 'bad'),
+        vehicleMotion: true,
+        variants: [{ id: 'scaled', scale: 2 }],
+      }),
+    ).rejects.toThrow();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 60000);

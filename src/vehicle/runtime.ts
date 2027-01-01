@@ -104,6 +104,14 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt, 
     end = c.toolRad ?? s.toolRad;
   if (!finite(pivot) || !finite(end) || !['travel', 'deployed'].includes(s.mode))
     return fail('invalid inputs');
+  if (
+    Object.keys(c).some(
+      (k) => !['speedMps', 'steerRad', 'gear', 'toolRad', 'pivotRadS', 'dt', 'goal', 'crab'].includes(k),
+    )
+  )
+    return fail('unsupported control', 0, 0, 'base', true);
+  if (c.goal && Object.keys(c.goal).some((k) => !['xM', 'zM', 'yawRad'].includes(k)))
+    return fail('unsupported goal');
   if (c.crab) return fail('crab not enabled');
   if (
     (s.mode === 'deployed' || model === 'stationary') &&
@@ -197,6 +205,29 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt, 
       next.trailerRad += step(angle + (yaw - step(angle)) / 2);
       const bend = Math.max(Math.abs(angle), Math.abs(s.yawRad + yaw - next.trailerRad));
       if (bend > tow.limitDeg * rad) return fail('jackknife', bend, tow.limitDeg * rad, tow.joint);
+      // In tractor space only the hitch rotates. Bound each box about its mid-angle.
+      const endAngle = next.trailerRad - (s.yawRad + yaw),
+        mid = (endAngle - angle) / 2;
+      for (const body of p.pieces.filter((b) => b.parent === tow.joint && b.layer === 'solid')) {
+        const [x, y, z] = body.center,
+          [w, u, l] = body.half;
+        const co = Math.cos(mid),
+          si = Math.sin(mid);
+        const margin =
+          (Math.hypot(Math.abs(x) + w, Math.abs(z - tow.zM) + l) * Math.abs(endAngle + angle)) / 2;
+        const cx = x * co + (z - tow.zM) * si,
+          cz = tow.zM + (z - tow.zM) * co - x * si;
+        for (const fixed of p.pieces.filter((b) => !b.parent && b.layer === 'solid')) {
+          const [fx, fy, fz] = fixed.center,
+            [fw, fu, fl] = fixed.half;
+          if (
+            Math.abs(y - fy) <= u + fu &&
+            Math.abs(cx - fx) <= fw + w * Math.abs(co) + l * Math.abs(si) + margin &&
+            Math.abs(cz - fz) <= fl + w * Math.abs(si) + l * Math.abs(co) + margin
+          )
+            return fail('trailer self-contact', bend, tow.limitDeg * rad, body.id);
+        }
+      }
     }
     const lateral =
       Math.max(s.speedMps ** 2, next.speedMps ** 2) *

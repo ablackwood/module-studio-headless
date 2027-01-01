@@ -21,7 +21,7 @@ export async function loadRigid(file: string) {
   const doc = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)));
   if (doc.images?.length || doc.buffers?.some((b: { uri?: string }) => b.uri !== undefined))
     throw Error('Requires embedded, texture-free geometry');
-  const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '');
+  const gltf = await new GLTFLoader().setMeshoptDecoder((await import('meshoptimizer')).MeshoptDecoder).parseAsync(Uint8Array.from(data).buffer, '');
   return gltf;
 }
 export async function inspectFile(file: string, checks: Parameters<typeof audit>[2] = {}) {

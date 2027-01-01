@@ -1,3 +1,6 @@
+import {compileVehicle,inspectVehicle} from '../src/vehicle/compiler';
+import {validateManeuver,start} from '../src/vehicle/runtime';
+import {sweepVehicle} from '../src/vehicle/clearance';
 import {gameInput,exportGameAsset} from './game/index';
 import {inspectVisual,inspectionInput} from './inspection';
 import {inspectFile,fixFile} from './quality';
@@ -463,6 +466,24 @@ export function createStudioMcpServer(
     description:'Sample the motion envelope and collisions at all keys plus evenly spaced poses. Conservative for non-box parts. Gaps between samples are unchecked.',
     inputSchema:{recipe:procedural,library:imports.optional(),checks:inspection.optional()},annotations:readOnly
   },async ({recipe,library:definitions,checks})=>componentReply(()=>inspectMotion(library.assembly(recipe,definitions),checks)));
+  for(const operation of ['inspect_vehicle','compile_vehicle','validate_maneuver','sweep_vehicle'] as const){
+    tool(operation,{
+      description:'Inspect or compile a standalone vehicle recipe, or solve bounded planar controls. World clearance unchecked.',
+      inputSchema:{recipe:procedural, toleranceM:z.number().positive().optional(),
+        initial:z.record(z.string(),z.unknown()).optional(),
+        segments:z.array(z.strictObject({dt:z.number().positive().max(120),speedMps:z.number(),gear:z.union([z.literal(1),z.literal(-1)]),steerRad:z.number(),pivotRadS:z.number().optional(),crab:z.boolean().optional(),toolRad:z.number().optional(),goal:z.strictObject({xM:z.number().optional(),zM:z.number().optional(),yawRad:z.number().optional()}).optional()})).max(64).optional()},
+      annotations:readOnly
+    },async ({recipe,initial,segments,toleranceM})=>componentReply(()=>{
+      if(operation==='inspect_vehicle')return inspectVehicle(recipe)
+      const p=compileVehicle(recipe)
+      if(operation==='compile_vehicle')return p
+      if(!segments?.length||segments.reduce((v,c)=>v+c.dt,0)>120)throw Error('Expected up to 120 seconds of controls')
+      const state=start(p,initial)
+      if(operation==='validate_maneuver')return validateManeuver(p,state,segments)
+      const {slices,states,...summary}=sweepVehicle(p,state,segments,toleranceM)
+      return {...summary,slices:slices.length,end:states.at(-1)}
+    }))
+  }
   tool('sample_rig',{
     description:'Sample a normalized pose with optional independent joint overrides. Returns degrees and meters by joint ID. No scene edits.',
     inputSchema:{recipe:procedural,library:imports.optional(),time:instant,values:controls.optional()},annotations:readOnly
@@ -613,10 +634,11 @@ export function createStudioMcpServer(
       rootId: objectId,
       outputPath: z.string().min(1).max(4096),
       options: exportOptions,
+      vehicleMotion: z.boolean().optional(),
       runtimeRig: z.boolean().optional(),
       allowExportsOverwrite: z.boolean().optional(),
     }, annotations: edit,
-  }, args => invokeRuntime(rt => rt.exportGlbFile(args)));
+  }, args => invokeRuntime(rt => rt.exportGlbFile(args.vehicleMotion ? {...args, vehicle:compileVehicle(plans.current(rt.agentSnapshot(),args.rootId).recipe)} : args)));
 
   tool('export_stl_file', {
     description: 'Export a module/assembly rootId as binary .stl (millimeters, +Y up, baked rest/skin pose) directly to an absolute local path on disk.',

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  /><title>Vehicle motion • Module Studio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f4ee;
+      color: #162e32;
+      font:
+        15px system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1060px;
+      margin: auto;
+      padding: 24px 18px 36px;
+    }
+    header,
+    .row,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+    }
+    header {
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      font-size: 12px;
+    }
+    header i {
+      display: inline-block;
+      background: #f7a53c;
+      width: 18px;
+      height: 14px;
+      transform: skew(-23deg);
+      box-shadow: inset 5px 0 #162e32;
+      margin-right: 8px;
+    }
+    small,
+    footer,
+    .mono {
+      font:
+        12px ui-monospace,
+        monospace;
+    }
+    h1 {
+      font-size: clamp(28px, 4vw, 46px);
+      letter-spacing: -0.05em;
+      margin: 16px 0;
+    }
+    select,
+    button {
+      border: 1px solid #cbd2c9;
+      font: 600 15px system-ui;
+      border-radius: 10px;
+      background: #fff;
+      color: inherit;
+      padding: 9px 12px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    #cases {
+      flex: 1;
+      width: 0;
+      font-size: 16px;
+    }
+    .panel {
+      margin: 14px 0;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #102b32;
+      color: white;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: clamp(320px, 47vh, 560px);
+      touch-action: none;
+    }
+    .overlay {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      pointer-events: none;
+      color: #c5dad9;
+    }
+    .overlay button {
+      pointer-events: auto;
+      background: #21424a;
+      border-color: #45606a;
+      color: white;
+      font-size: 13px;
+    }
+    .overlay small {
+      letter-spacing: 1px;
+    }
+    nav {
+      padding: 10px 14px;
+      background: #1c3a42;
+    }
+    nav select {
+      background: #102b32;
+      color: white;
+      border-color: #41636a;
+    }
+    #play {
+      background: #ffb454;
+      color: #102b32;
+      border: 0;
+      min-width: 76px;
+    }
+    input {
+      flex: 1;
+      width: 0;
+      accent-color: #ffb454;
+      height: 34px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .metrics div {
+      background: white;
+      padding: 13px;
+      border-radius: 12px;
+    }
+    .metrics b {
+      display: block;
+      font:
+        600 20px ui-monospace,
+        monospace;
+      letter-spacing: -0.8px;
+      margin-top: 5px;
+    }
+    .metrics small {
+      color: #627476;
+    }
+    #status {
+      background: #d9ede1;
+      color: #175947;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #status.bad {
+      background: #ffe1d3;
+      color: #872f1b;
+    }
+    #layers {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #layers button {
+      font-size: 13px;
+      padding: 7px 10px;
+    }
+    button[aria-pressed='true'] {
+      background: #20454b;
+      color: white;
+    }
+    footer {
+      margin-top: 17px;
+      color: #546365;
+      line-height: 1.55;
+      flex-wrap: wrap;
+    }
+    summary {
+      cursor: pointer;
+      padding: 14px 0;
+      font-weight: 600;
+    }
+    details {
+      margin-top: 16px;
+      border-top: 1px solid #ccd4cd;
+    }
+    p {
+      line-height: 1.55;
+    }
+    #list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px;
+    }
+    #list button {
+      text-align: left;
+      font-size: 14px;
+    }
+    #list span {
+      color: #50857f;
+      float: right;
+    }
+    @media (max-width: 640px) {
+      main {
+        padding: 16px 12px;
+      }
+      header {
+        font-size: 10px;
+      }
+      .metrics {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .metrics div {
+        padding: 10px;
+      }
+      .metrics b {
+        font-size: 17px;
+      }
+      canvas {
+        height: 40svh;
+        min-height: 295px;
+      }
+      nav {
+        padding: 8px;
+        gap: 7px;
+      }
+      nav select {
+        padding: 6px;
+      }
+      #play {
+        min-width: 63px;
+        padding: 8px;
+      }
+      #cases {
+        padding: 6px;
+      }
+      .row {
+        gap: 6px;
+      }
+      .overlay {
+        top: 8px;
+        left: 10px;
+        right: 8px;
+      }
+      .mono {
+        font-size: 11px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <span><i></i>MODULE STUDIO</span><small>VEHICLE MOTION / V1</small>
+    </header>
+    <h1>Motion & clearance</h1>
+    <div class="row">
+      <button id="back" aria-label="Previous">‹</button
+      ><select id="cases" aria-label="Scenario"></select
+      ><button id="next" aria-label="Next">›</button>
+    </div>
+    <section class="panel">
+      <canvas></canvas>
+      <div class="row overlay"><small id="count"></small><button id="orbit">Orbit ↗</button></div>
+      <nav>
+        <button id="play">Play</button
+        ><input type="range" aria-label="Time" id="seek" min="0" max="1000" value="0" /><span
+          class="mono"
+          id="clock"
+        ></span
+        ><select aria-label="Speed" id="speed">
+          <option value=".25">¼×</option>
+          <option value=".5">½×</option>
+          <option selected value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </nav>
+    </section>
+    <div id="status"></div>
+    <section class="metrics" id="metrics"></section>
+    <div id="layers"></div>
+    <footer><span id="dims"></span><span id="error"></span></footer>
+    <details>
+      <summary>All verification cases</summary>
+      <div id="list"></div>
+    </details>
+    <details>
+      <summary>Reading the plot</summary>
+      <p>
+        The amber body shows the synthetic machine. Mint traces show accepted axle travel. The dashed white
+        line shows the requested move. Blue marks swept space and a red marker identifies the first possible
+        obstruction. Tap the warning to jump to contact. Drag the orbit view to rotate.
+      </p>
+      <p>
+        Each grid square is one metre. The outlines are conservative boxes. A warning calls for a closer
+        check. Clearance applies only to the displayed obstacles on level terrain. Payload, job scheduling and
+        terrain belong to the game.
+      </p>
+    </details>
+  </main>
+  <script>
+    /*APP*/
+  </script>
+</html>

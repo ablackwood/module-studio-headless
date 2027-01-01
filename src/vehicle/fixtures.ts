@@ -86,6 +86,9 @@ export function fixture(model: Declaration['model'] = 'front', width = 2.4) {
     axle('front', 3.2, 0, 'link', 1.6);
     box('base', [1.6, 1.6, 2.5], 0, 1.3, 0);
     box('nose', [1.6, 0.85, 2], 0, 1, 1.3, 'link');
+    for (const side of [-1, 1])
+      box(side === 1 ? 'liftL' : 'liftR', [0.16, 2, 0.32], side * 0.37, 2.3, 1.6, 'link');
+    box('crosshead', [0.96, 0.2, 0.32], 0, 3.3, 1.6, 'link');
     tool('x', 3.3, 1.6, 'link');
     box('arm', [0.35, 0.25, 2.4], 0, 0, 1.2, 'tool');
     box('bucket', [2.3, 0.55, 1.1], 0, -0.1, 2.5, 'tool');
