@@ -88,3 +88,70 @@ it('bounds differential tracks, deployment, rear steering, hinge and trailer', (
     }
   }
 });
+import { sweepVehicle, sweepCache, pose, firstContact } from '../src/vehicle/clearance';
+import { packSweep, unpackSweep, vehicleSidecar, verifyVehicle } from '../src/vehicle/package';
+import { StudioRuntime } from '../scripts/mcp-runtime';
+import { compileProcedural } from '../src/agent/procedural';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+it('covers intermediate boom contact, separates time and invalidates changed widths', async () => {
+  const p = compileVehicle(fixture('stationary')),
+    s = start(p),
+    cache = sweepCache();
+  const c = { dt: 4, toolRad: Math.PI, speedMps: 0, gear: 1 as const, steerRad: 0 };
+  const a = cache(p, s, [c]);
+  expect(a.status).toBe('feasible');
+  expect(a.errorM).toBeLessThanOrEqual(0.025);
+  const post = { id: 'post', layer: 'solid', min: [4, 1, -0.002], max: [4.01, 2, 0.002] };
+  expect(firstContact(a, [post])?.part).toBe('boom');
+  expect(firstContact(a, [{ ...post, toS: 0.3 }])).toBeUndefined();
+  expect(a).toBe(cache(p, s, [c]));
+  const tow = compileVehicle(fixture('tow')),
+    wide = compileVehicle(fixture('tow', 4));
+  expect(cache(tow, start(tow), [{ ...c, toolRad: 0 }])).not.toBe(
+    cache(wide, start(wide), [{ ...c, toolRad: 0 }]),
+  );
+  expect(sweepVehicle(p, s, [c], 0.0001).status).toBe('unknown');
+  const { buffer, header } = await packSweep(a, 'abc');
+  expect((await unpackSweep(p, 'abc', header, buffer))[3].boxes).toEqual(a.slices[3].boxes);
+  await expect(unpackSweep(p, 'abc', header, buffer.slice(8))).rejects.toThrow();
+});
+it('binds final meshopt bytes, root offset and joint IDs', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vehicle-'));
+  try {
+    const r = new StudioRuntime(),
+      recipe = fixture(),
+      p = compileVehicle(recipe);
+    const a = r.createAssembly(compileProcedural(recipe), 4, 0);
+    if (!a.ok) throw Error(a.error);
+    const outputPath = join(dir, 'test.glb');
+    await r.exportGlbFile({ rootId: a.result.rootId, outputPath, options: { compression: 'meshopt' } });
+    const bytes = Uint8Array.from(await readFile(outputPath)).buffer;
+    const side = await vehicleSidecar(p, bytes);
+    expect((await verifyVehicle(bytes, JSON.stringify(side))).profile.name).toBe(p.name);
+    expect(pose(p, start(p)).root[2]).toBe(1);
+    await expect(verifyVehicle(bytes, JSON.stringify({ ...side, nodes: {} }))).rejects.toThrow();
+    new Uint8Array(bytes)[bytes.byteLength - 1] ^= 1;
+    await expect(verifyVehicle(bytes, JSON.stringify(side))).rejects.toThrow();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+it('covers bed lift between key poses and agrees across time steps and mirrors', () => {
+  const p = compileVehicle(fixture()),
+    s = start(p, { speedMps: 1 });
+  const bridge = { id: 'beam', layer: 'solid', min: [-2, 3.4, 2.7], max: [2, 3.5, 2.8] };
+  const drive = { dt: 2, speedMps: 1, gear: 1 as const, steerRad: 0 };
+  const lift = { ...drive, toolRad: 45 * rad };
+  expect(firstContact(sweepVehicle(p, s, [drive]), [bridge])).toBeUndefined();
+  expect(firstContact(sweepVehicle(p, s, [lift, { ...drive, toolRad: 0 }]), [bridge])).toBeDefined();
+  const a = move(p, s, { ...drive, steerRad: 0.5 });
+  const b = move(p, s, { ...drive, steerRad: -0.5 });
+  expect(a.state.xM).toBeCloseTo(-b.state.xM, 9);
+  const split = validateManeuver(p, s, [
+    { ...drive, dt: 1, steerRad: 0.25 },
+    { ...drive, dt: 1, steerRad: 0.5 },
+  ]);
+  expect(a.state.xM).toBeCloseTo(split.state.xM, 8);
+});

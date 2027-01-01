@@ -94,11 +94,12 @@ export function fixture(model: Declaration['model'] = 'front', width = 2.4) {
     axle('front', 4.5, 1);
     box('frame', [1.6, 0.55, 7], 0, 0.8, 2);
     box('cab', [2.3, 2, 1.9], 0, 2.1, 4.5);
-    tool('x', 1.3, 3.2);
-    box('floor', [width, 0.2, 4.4], 0, 0, -2.2, 'tool');
+    tool('x', 1.3, -1.2);
+    v.tool!.sign = -1;
+    box('floor', [width, 0.2, 4.4], 0, 0, 2.2, 'tool');
     for (const i of [-1, 1])
-      box(i === 1 ? 'leftRail' : 'rightRail', [0.1, 1, 4.4], (i * (width - 0.1)) / 2, 0.6, -2.2, 'tool');
-    box('bed', [width - 0.2, 0.95, 4.2], 0, 0.6, -2.2, 'tool');
+      box(i === 1 ? 'leftRail' : 'rightRail', [0.1, 1, 4.4], (i * (width - 0.1)) / 2, 0.6, 2.2, 'tool');
+    box('bed', [width - 0.2, 0.95, 4.2], 0, 0.6, 2.2, 'tool');
     v.layers!.bed = 'receive';
   } else {
     const length = 3.114,

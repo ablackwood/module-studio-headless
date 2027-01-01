@@ -75,6 +75,10 @@ export function inspectVehicle(recipe: unknown) {
     front = Math.max(0, ...zs),
     rear = Math.min(0, ...zs);
   const measures = {
+    underside: Math.min(
+      ...pieces.filter((b) => b.layer === 'solid').map((b) => b.center[1] - b.half[1]),
+      size.y,
+    ),
     length: size.z,
     width: size.x,
     height: size.y,
@@ -105,6 +109,41 @@ export function inspectVehicle(recipe: unknown) {
   }
   for (const [kind, group] of Object.entries({ tracks: v.tracks, tow: t, hinge: h }))
     if (!!group !== (v.model === kind)) missing.push(kind + ' configuration');
+  if (!pieces.some((b) => b.layer === 'solid')) missing.push('solid geometry');
+  if (v.axles.some((a) => Math.abs(a.ratio) * (v.limits.steerDeg ?? 0) >= 89))
+    missing.push('axle steering range');
+  for (const axle of v.axles)
+    for (const wheel of axle.wheels) {
+      const tyre = pieces.find((b) => b.parent === wheel && b.layer === 'support');
+      if (!tyre) missing.push(wheel + ' support geometry');
+      else {
+        match(tyre.half[0] * 2, axle.widthM, wheel + ' width');
+        match(tyre.half[1], axle.radiusM, wheel + ' radius');
+        match(tyre.half[2], axle.radiusM, wheel + ' radius');
+      }
+    }
+  const radius =
+    measures.wheelbase && v.limits.steerDeg
+      ? measures.wheelbase / Math.tan((v.limits.steerDeg * Math.PI) / 180)
+      : 0;
+  const envelopes = pieces.map((b) => {
+    const [x, y, z] = b.center,
+      [w, u, l] = b.half;
+    const pivot = positions.get(b.parent ?? '') ?? new Vector3();
+    return {
+      id: b.id,
+      reachM: Math.hypot(Math.abs(x - pivot.x) + w, Math.abs(y - pivot.y) + u, Math.abs(z - pivot.z) + l),
+      circleM: Math.hypot(Math.abs(x) + w, Math.abs(z) + l),
+      restTurns:
+        radius && !h && !t
+          ? [radius, -radius].map((r) => ({
+              radiusM: r,
+              innerM: Math.hypot(Math.max(0, Math.abs(x - r) - w), Math.max(0, Math.abs(z) - l)),
+              outerM: Math.hypot(Math.abs(x - r) + w, Math.abs(z) + l),
+            }))
+          : [],
+    };
+  });
   const provenance = Object.entries(measures).map(([name, value]) => ({
     name,
     value,
@@ -121,6 +160,10 @@ export function inspectVehicle(recipe: unknown) {
     name: model.name,
     v,
     measures,
+    envelopes,
+    receivingM3: pieces
+      .filter((p) => p.layer === 'receive')
+      .reduce((v, b) => v + 8 * b.half[0] * b.half[1] * b.half[2], 0),
     provenance,
     authored: { source: 'authored', ids: [model.name], reason: v.rationale, toleranceM: v.toleranceM },
     referenceToRoot: v.referenceM,

@@ -66,7 +66,7 @@ export function sampleVehicleRig(p: Profile, s: State) {
   if (tracks)
     for (const id of [tracks.left, tracks.right]) values[id] = s.travel?.[id] / tracks.radiusM / rad;
   if (hinge) values[hinge.joint] = s.steerRad / rad;
-  if (tool) values[tool.joint] = s.toolRad / rad;
+  if (tool) values[tool.joint] = ((tool.sign ?? 1) * s.toolRad) / rad;
   if (tow) values[tow.joint] = (s.trailerRad - s.yawRad) / rad;
   return values;
 }
@@ -77,7 +77,7 @@ export function turn(p: Profile, s: State) {
     : { radiusM: 1 / k, xM: s.xM + Math.cos(s.yawRad) / k, zM: s.zM - Math.sin(s.yawRad) / k };
 }
 const finite = Number.isFinite;
-export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt) {
+export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt, notify?: (s: State) => void) {
   let s = state;
   const l = p.v.limits as Required<Profile['v']['limits']>;
   function fail(reason: string, observed = 0, limit = 0, part = 'base', unknown = false) {
@@ -231,6 +231,7 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt) 
     next.yawRad += yaw;
     next.distanceM += ds;
     s = next;
+    notify?.(s);
   }
   if (c.goal)
     for (const key of Object.keys(c.goal) as (keyof typeof c.goal)[]) {

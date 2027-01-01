@@ -53,6 +53,7 @@ export const declaration = z.strictObject({
   tool: z
     .strictObject({
       joint: id,
+      sign: z.union([z.literal(1), z.literal(-1)]).optional(),
       limitDeg: positive.max(360),
       rateDegS: positive,
       movingMps: n.nonnegative(),
