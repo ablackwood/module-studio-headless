@@ -29,6 +29,7 @@ export type Segment = {
 };
 export function start(p: Profile, overrides: Partial<State> = {}): State {
   const travel = Object.fromEntries(p.v.axles.flatMap((a) => a.wheels).map((id) => [id, 0]));
+  if (p.v.tracks) travel[p.v.tracks.left] = travel[p.v.tracks.right] = 0;
   return {
     timeS: 0,
     xM: 0,
@@ -46,18 +47,27 @@ export function start(p: Profile, overrides: Partial<State> = {}): State {
   };
 }
 function curvature(p: Profile, d: number) {
-  return Math.tan(d) / p.measures.wheelbase;
+  const { hinge, model, tracks } = p.v;
+  if (hinge) return Math.sin(d) / (p.measures.wheelbase - hinge.zM + hinge.zM * Math.cos(d));
+  if (tracks) return Math.tan(d) / tracks.minRadiusM;
+  return ((model === 'rear' ? -1 : 1) * Math.tan(d)) / (p.measures.wheelbase || 1);
 }
 export function sampleVehicleRig(p: Profile, s: State) {
   const values: Record<string, number> = {};
   for (const a of p.v.axles)
     a.wheels.forEach((key, i) => {
-      values[key] = s.travel[key] / a.radiusM / rad;
+      values[key] = s.travel?.[key] / a.radiusM / rad;
       if (a.steers)
         values[a.steers[i]] =
           Math.atan2(Math.tan(s.steerRad * a.ratio), 1 + (i - 0.5) * a.trackM * curvature(p, s.steerRad)) /
           rad;
     });
+  const { tracks, tool, hinge, tow } = p.v;
+  if (tracks)
+    for (const id of [tracks.left, tracks.right]) values[id] = s.travel?.[id] / tracks.radiusM / rad;
+  if (hinge) values[hinge.joint] = s.steerRad / rad;
+  if (tool) values[tool.joint] = s.toolRad / rad;
+  if (tow) values[tow.joint] = (s.trailerRad - s.yawRad) / rad;
   return values;
 }
 export function turn(p: Profile, s: State) {
@@ -78,7 +88,7 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt) 
       rig: sampleVehicleRig(p, s),
     };
   }
-  if (p.v.model !== 'front') return fail('unsupported configuration', 0, 0, 'base', true);
+  const { tracks, tool, hinge, tow, model } = p.v;
   if (![dt, c.speedMps, c.steerRad].every(finite) || dt <= 0 || dt > 120 || ![1, -1].includes(c.gear))
     return fail('missing or invalid controls');
   if (
@@ -90,8 +100,47 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt) 
     Object.keys(start(p).travel).some((k) => !finite(s.travel?.[k]))
   )
     return fail('invalid state');
-  if (c.crab || c.pivotRadS || c.toolRad || s.toolRad || s.mode !== 'travel')
-    return fail('unsupported action');
+  const pivot = c.pivotRadS ?? 0,
+    end = c.toolRad ?? s.toolRad;
+  if (!finite(pivot) || !finite(end) || !['travel', 'deployed'].includes(s.mode))
+    return fail('invalid inputs');
+  if (c.crab) return fail('crab not enabled');
+  if (
+    (s.mode === 'deployed' || model === 'stationary') &&
+    (s.speedMps || c.speedMps || pivot || c.steerRad || s.steerRad)
+  )
+    return fail('base locked');
+  if (
+    pivot &&
+    (!tracks ||
+      Math.abs(pivot) > tracks.pivotDegS * rad ||
+      s.speedMps ||
+      c.speedMps ||
+      s.steerRad ||
+      c.steerRad)
+  )
+    return fail('pivot not permitted');
+  if (!tool && (end || s.toolRad)) return fail('no tool');
+  if (tool) {
+    const high = Math.max(end, s.toolRad);
+    if (
+      Math.min(end, s.toolRad) < 0 ||
+      high > tool.limitDeg * rad ||
+      Math.abs(end - s.toolRad) > dt * tool.rateDegS * rad + 1e-9
+    )
+      return fail('tool stop or slew');
+    if (
+      high &&
+      (s.speedMps || c.speedMps || pivot) &&
+      (pivot ||
+        high > tool.movingLimitDeg * rad ||
+        Math.max(Math.abs(s.speedMps), Math.abs(c.speedMps)) > tool.movingMps ||
+        Math.max(Math.abs(s.steerRad), Math.abs(c.steerRad)) > tool.movingSteerDeg * rad)
+    )
+      return fail('tool transport limit');
+  }
+  if (tracks && (s.steerRad || c.steerRad) && (!l.rateDegS || !l.steerDeg))
+    return fail('missing track control limits', 0, 0, 'base', true);
   if (c.gear !== s.gear && s.speedMps !== 0) return fail('stop before shifting');
   for (const b of [s, c]) {
     const max = b.gear === 1 ? l.forwardMps : l.reverseMps;
@@ -111,6 +160,7 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt) 
     const f = i / count,
       next = {
         ...s,
+        toolRad: state.toolRad + (end - state.toolRad) * f,
         timeS: state.timeS + i * h,
         gear: c.gear,
         speedMps: state.speedMps + dv * f,
@@ -119,8 +169,35 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt) 
       };
     const ds = ((s.speedMps + next.speedMps) * h) / 2,
       d = (s.steerRad + next.steerRad) / 2,
-      k = curvature(p, d),
-      yaw = k * ds;
+      k = curvature(p, d);
+    // Project hinge velocity onto the front lateral axis to solve rear yaw.
+    const aM = hinge?.zM ?? 0,
+      bM = p.measures.wheelbase - aM,
+      delta = next.steerRad - s.steerRad;
+    const yaw = hinge ? (ds * Math.sin(d) - bM * delta) / (bM + aM * Math.cos(d)) : k * ds + pivot * h;
+    if (tracks) {
+      if (ds && Math.abs(yaw) > Math.abs(ds) / tracks.minRadiusM) return fail('track radius');
+      for (const [j, id] of [tracks.left, tracks.right].entries()) {
+        const path = ds + (j - 0.5) * tracks.gaugeM * yaw;
+        const peak = pivot
+          ? Math.abs(path / h)
+          : Math.max(Math.abs(s.speedMps), Math.abs(next.speedMps)) *
+            Math.max(
+              ...[s, next].map((b) => Math.abs(1 + (j - 0.5) * tracks.gaugeM * curvature(p, b.steerRad))),
+            );
+        const max = path < 0 ? l.reverseMps : l.forwardMps;
+        if (peak > max + 1e-9) return fail('track speed', peak, max, id);
+        next.travel[id] += path;
+      }
+    }
+    if (tow) {
+      const angle = s.yawRad - s.trailerRad;
+      // Midpoint integration of lateral hitch displacement at the trailer axle.
+      const step = (u: number) => (ds * Math.sin(u) + tow.zM * yaw * Math.cos(u)) / tow.lengthM;
+      next.trailerRad += step(angle + (yaw - step(angle)) / 2);
+      const bend = Math.max(Math.abs(angle), Math.abs(s.yawRad + yaw - next.trailerRad));
+      if (bend > tow.limitDeg * rad) return fail('jackknife', bend, tow.limitDeg * rad, tow.joint);
+    }
     const lateral =
       Math.max(s.speedMps ** 2, next.speedMps ** 2) *
       Math.max(Math.abs(curvature(p, s.steerRad)), Math.abs(curvature(p, next.steerRad)));
@@ -136,7 +213,17 @@ export function advanceVehicle(p: Profile, state: State, c: Segment, dt = c.dt) 
           const slew = Math.abs(after[steer] - before[steer]) / h;
           if (slew > l.wheelRateDegS + 1e-8) return fail('wheel rate', slew, l.wheelRateDegS, steer);
         }
-        next.travel[id] += ds * Math.hypot(1 + (j - 0.5) * a.trackM * k, a.zM * k);
+        const offset = (j - 0.5) * a.trackM;
+        // Project onto the rolling direction for scrub-capable tandem axles.
+        if (hinge)
+          next.travel[id] +=
+            a.zM === 0
+              ? ds + offset * yaw
+              : ds * Math.cos(d) + aM * yaw * Math.sin(d) + offset * (yaw + delta);
+        else {
+          const angle = steer ? ((before[steer] + after[steer]) * rad) / 2 : 0;
+          next.travel[id] += (ds + offset * yaw) * Math.cos(angle) + a.zM * yaw * Math.sin(angle);
+        }
       }
     const chord = Math.abs(yaw) < 1e-9 ? ds : (ds * Math.sin(yaw / 2)) / (yaw / 2);
     next.xM += chord * Math.sin(s.yawRad + yaw / 2);

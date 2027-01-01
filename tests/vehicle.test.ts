@@ -57,3 +57,34 @@ it('steers without pivot, follows signed wheel arcs and retraces', () => {
     expect(a.state.zM).toBeCloseTo(-9 + Math.sin(constructionHeading(yawRad)));
   }
 });
+it('bounds differential tracks, deployment, rear steering, hinge and trailer', () => {
+  const c = { dt: 1, gear: 1 as const, steerRad: 0, speedMps: 0 };
+  for (const model of ['tracks', 'rear', 'multi', 'tow', 'hinge', 'stationary'] as const) {
+    const p = compileVehicle(fixture(model)),
+      s = start(p);
+    const spin = move(p, s, { ...c, pivotRadS: 0.5 });
+    expect(spin.status === 'feasible').toBe(model === 'tracks');
+    if (model === 'tracks') {
+      expect(spin.state.travel.left).toBeCloseTo(-2.55 / 4);
+      expect(spin.state.travel.right).toBeCloseTo(2.55 / 4);
+      p.v.tracks!.pivotDegS = 0;
+      expect(move(p, s, { ...c, pivotRadS: 0.5 }).status).toBe('infeasible');
+    }
+    expect(move(p, s, { ...c, crab: true }).status).toBe('infeasible');
+    expect(move(p, { ...s, mode: 'deployed' }, { ...c, speedMps: 1 }).status).toBe('infeasible');
+    if (model === 'stationary') {
+      expect(move(p, { ...s, mode: 'deployed' }, { ...c, toolRad: 0.5 }).status).toBe('feasible');
+      continue;
+    }
+    const a = move(p, s, { ...c, dt: 2, speedMps: 2, steerRad: 0.3 });
+    expect(a.status).toBe('feasible');
+    if (model === 'rear') expect(a.state.yawRad).toBeLessThan(0);
+    if (model === 'hinge') expect(a.rig.link).toBeCloseTo(0.3 / rad);
+    if (model === 'tow') {
+      expect(a.state.trailerRad).not.toBe(a.state.yawRad);
+      expect(move(p, { ...s, trailerRad: 1 }, { ...c, speedMps: -2, gear: -1 }).violation?.reason).toBe(
+        'jackknife',
+      );
+    }
+  }
+});
